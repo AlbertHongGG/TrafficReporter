@@ -1,0 +1,101 @@
+.transportRow {
+  flex: 0 0 56px;
+  display: grid;
+  grid-template-columns: 320px 1fr 320px;
+  align-items: center;
+  gap: 16px;
+  padding: 0 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(20, 20, 22, 0.6), rgba(15, 15, 17, 0.9));
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  z-index: 10;
+}
+
+.leftGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timeDisplay {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  padding: 0 2px;
+}
+
+.timecode {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.timecodeDivider {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.timecodeDuration {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border-strong);
+  margin: 0 8px;
+}
+
+.clipActions,
+.playbackButtons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.playbackButtons {
+  justify-self: center;
+}
+
+.playPrimary {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  color: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s, background 0.2s, box-shadow 0.2s;
+  box-shadow: 0 4px 16px rgba(212, 175, 55, 0.25);
+}
+
+.playPrimary:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
+  transform: scale(1.08);
+  box-shadow: 0 6px 20px rgba(212, 175, 55, 0.4);
+}
+
+.playPrimary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.playIconOffset {
+  margin-left: 2px;
+}
+
+@media (max-width: 900px) {
+  .transportRow {
+    grid-template-columns: 1fr;
+    height: auto;
+    padding: 10px 12px;
+  }
+
+  .playbackButtons {
+    justify-self: start;
+  }
+}

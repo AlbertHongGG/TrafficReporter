@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import {
+  clipDurationMs,
+  formatRulerLabel,
+  formatTransportTime,
+  getTimelineDurationMs,
+  msToPx,
+  pxToMs,
+  resolveActiveClipAtTime,
+} from './timelineMath';
+
+describe('timelineMath', () => {
+  it('converts between ms and px accurately', () => {
+    expect(msToPx(2000, 60)).toBe(120);
+    expect(pxToMs(120, 60)).toBe(2000);
+    expect(pxToMs(120, 0)).toBe(0);
+  });
+
+  it('formats transport time and ruler labels', () => {
+    expect(formatTransportTime(0)).toBe('0:00');
+    expect(formatTransportTime(65_000)).toBe('1:05');
+    expect(formatRulerLabel(500)).toBe('500ms');
+    expect(formatRulerLabel(1000)).toBe('0:01');
+  });
+
+  it('resolves active clip and timeline duration', () => {
+    const clips = [
+      { id: 'c1', startMs: 0, inPointMs: 0, outPointMs: 3000, muted: false },
+      { id: 'c2', startMs: 4000, inPointMs: 1000, outPointMs: 5000, muted: true },
+    ];
+    expect(clipDurationMs(clips[1]!)).toBe(4000);
+    expect(getTimelineDurationMs(clips)).toBe(8000);
+    expect(resolveActiveClipAtTime(clips, 5500)).toEqual({
+      clip: clips[1],
+      sourceTimeMs: 2500,
+    });
+    expect(resolveActiveClipAtTime(clips, 3500)).toBeNull();
+  });
+});
