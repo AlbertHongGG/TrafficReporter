@@ -2,6 +2,7 @@ import React from 'react';
 import { Archive, Brain, FileOutput, ImageDown, Import, Target } from 'lucide-react';
 import type { MediaFile } from '../../bindings/tauri';
 import { openImportVideoDialog } from '../media-bin/mediaDialogs';
+import { notify } from '../notifications/useNotificationStore';
 import { useMediaStore } from '../../stores/useMediaStore';
 import styles from './Workspace.module.css';
 
@@ -11,10 +12,9 @@ interface WorkspaceToolbarProps {
 
 export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({ activeFile }) => {
   const isImporting = useMediaStore((s) => s.isImporting);
-  const setNotice = useMediaStore((s) => s.setNotice);
 
   const notifyPlaceholder = (featureName: string) => {
-    setNotice(`${featureName} module is scheduled for the next implementation phase.`);
+    notify.info(`${featureName} module is scheduled for the next implementation phase.`);
   };
 
   return (

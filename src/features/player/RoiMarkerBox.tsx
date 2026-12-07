@@ -31,19 +31,25 @@ export const RoiMarkerBox: React.FC<RoiMarkerBoxProps> = ({
 
   return (
     <div className={classes} style={style} onPointerDown={onMoveStart}>
-      <span className={styles.markerBadge}>#{index}</span>
-      <button
-        type="button"
-        className={styles.markerDeleteBtn}
+      <div
+        className={styles.markerToolbar}
         onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => {
-          e.stopPropagation();
-          onRemove();
-        }}
-        aria-label={`Remove marker ${index}`}
       >
-        <X size={10} />
-      </button>
+        <span className={styles.markerToolbarIndex}>#{index}</span>
+        <span className={styles.markerToolbarDivider} />
+        <button
+          type="button"
+          className={styles.markerToolbarClose}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove();
+          }}
+          aria-label={`Remove marker ${index}`}
+        >
+          <X size={11} />
+        </button>
+      </div>
+
       <button
         type="button"
         className={styles.previewMarkerResize}

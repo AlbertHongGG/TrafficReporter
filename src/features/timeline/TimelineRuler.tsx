@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatPreciseTime, formatRulerLabel, msToPx } from './timelineMath';
+import { formatRulerLabel, formatStepUnit, msToPx } from './timelineMath';
 import { TimelinePlayhead } from './TimelinePlayhead';
 import styles from './Timeline.module.css';
 
@@ -20,9 +20,7 @@ export const TimelineRuler: React.FC<TimelineRulerProps> = ({
     <div className={styles.rulerRow}>
       <div className={styles.stickyCell}>
         <span className={styles.rulerLabel}>Timeline</span>
-        <span className={styles.rulerMeta}>
-          {rulerStepMs < 1000 ? `${rulerStepMs}ms` : formatPreciseTime(rulerStepMs)}
-        </span>
+        <span className={styles.rulerMeta}>{formatStepUnit(rulerStepMs)}</span>
       </div>
       <button type="button" className={styles.rulerSurface} onPointerDown={onScrubStart}>
         {ticks.map((tickMs) => (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { useMediaStore } from '../../stores/useMediaStore';
+import { notify } from '../notifications/useNotificationStore';
 import { VIDEO_EXTENSIONS } from './mediaDialogs';
 
 function isSupportedVideo(path: string): boolean {
@@ -29,7 +30,7 @@ export function useMediaDrop(): boolean {
           if (validPaths.length > 0) {
             void useMediaStore.getState().importFiles(validPaths);
           } else if (payload.paths.length > 0) {
-            useMediaStore.getState().setNotice('Unsupported file type. Drop MP4, MOV, MKV, AVI, or WEBM videos.');
+            notify.warning('Unsupported file type. Drop MP4, MOV, MKV, AVI, or WEBM videos.');
           }
         }
       })

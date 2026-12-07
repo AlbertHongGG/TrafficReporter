@@ -48,92 +48,109 @@
   inset: 0;
   z-index: 3;
   pointer-events: none;
-  contain: layout paint;
+  /* Isolate GPU compositing layer so WebView2 video decode/seek never flickers overlays */
+  transform: translateZ(0);
+  isolation: isolate;
 }
 
 .previewMarker {
   position: absolute;
-  border: 2px solid var(--accent-danger);
+  border: 1.5px solid var(--accent-danger);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
   background: transparent;
   pointer-events: auto;
   cursor: move;
-  transition: background 0.14s ease, box-shadow 0.14s ease;
 }
 
 .previewMarker:hover,
 .previewMarkerDragging {
-  background: rgba(239, 68, 68, 0.08);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  background: rgba(239, 68, 68, 0.06);
 }
 
 .previewMarkerSelected {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
-.markerBadge,
-.markerDeleteBtn,
+.markerToolbar,
 .previewMarkerResize {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.14s ease;
 }
 
-.previewMarker:hover .markerBadge,
-.previewMarker:hover .markerDeleteBtn,
+.previewMarker:hover .markerToolbar,
 .previewMarker:hover .previewMarkerResize,
-.previewMarkerDragging .markerBadge,
-.previewMarkerDragging .markerDeleteBtn,
+.previewMarkerDragging .markerToolbar,
 .previewMarkerDragging .previewMarkerResize {
   opacity: 1;
   pointer-events: auto;
 }
 
-.markerBadge {
+.markerToolbar {
   position: absolute;
-  top: -20px;
-  left: -2px;
-  height: 18px;
-  padding: 0 6px;
+  top: 6px;
+  left: 6px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
   border-radius: var(--radius-sm);
-  background: rgba(12, 12, 14, 0.92);
-  border: 1px solid rgba(239, 68, 68, 0.55);
-  color: #fca5a5;
+  background: rgba(10, 10, 12, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.markerToolbarIndex {
+  padding: 0 7px;
   font-family: var(--font-mono);
   font-size: 10px;
-  line-height: 16px;
-  pointer-events: none;
+  font-weight: 500;
+  color: var(--text-primary);
+  letter-spacing: 0.02em;
 }
 
-.markerDeleteBtn {
-  position: absolute;
-  top: -10px;
-  right: -10px;
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  background: var(--accent-danger);
-  border: 1px solid rgba(0, 0, 0, 0.85);
-  color: #fff;
-  display: flex;
+.markerToolbarDivider {
+  width: 1px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.markerToolbarClose {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
+  color: var(--text-secondary);
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
-.markerDeleteBtn:hover {
-  background: #dc2626;
+.markerToolbarClose:hover {
+  background: rgba(239, 68, 68, 0.85);
+  color: #fff;
 }
 
 .previewMarkerResize {
   position: absolute;
-  right: -6px;
-  bottom: -6px;
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(0, 0, 0, 0.85);
-  background: var(--accent-danger);
+  right: -2px;
+  bottom: -2px;
+  width: 14px;
+  height: 14px;
   cursor: nwse-resize;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 2px;
+}
+
+.previewMarkerResize::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9));
 }
 
 .previewTools {

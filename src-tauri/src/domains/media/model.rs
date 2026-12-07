@@ -56,6 +56,7 @@ pub struct MediaFile {
     pub zoom: f64,
     pub preview_muted: bool,
     pub preview_volume: f64,
+    pub thumbnail_path: Option<String>,
     pub can_undo: bool,
     pub can_redo: bool,
 }
@@ -78,4 +79,5 @@ pub struct ProbedMediaInfo {
     pub height: u32,
     pub fps: f64,
     pub has_audio: bool,
+    pub thumbnail_path: Option<String>,
 }

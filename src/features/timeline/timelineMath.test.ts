@@ -3,6 +3,7 @@ import {
   clipDurationMs,
   formatPreciseTime,
   formatRulerLabel,
+  formatStepUnit,
   formatTransportTime,
   getTimelineDurationMs,
   msToPx,
@@ -24,6 +25,9 @@ describe('timelineMath', () => {
     expect(formatPreciseTime(9_420)).toBe('0:09.420');
     expect(formatRulerLabel(9_250, 250)).toBe('0:09.250');
     expect(formatRulerLabel(1000, 1000)).toBe('0:01');
+    expect(formatStepUnit(250)).toBe('250ms');
+    expect(formatStepUnit(15_000)).toBe('15s');
+    expect(formatStepUnit(60_000)).toBe('1m');
   });
 
   it('resolves active clip and timeline duration', () => {

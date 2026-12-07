@@ -69,6 +69,19 @@ export function formatRulerLabel(ms: number, stepMs = 1000): string {
   return formatTransportTime(safeMs);
 }
 
+export function formatStepUnit(stepMs: number): string {
+  const safe = Math.max(1, Math.round(stepMs));
+  if (safe < 1000) {
+    return `${safe}ms`;
+  }
+  if (safe < 60_000) {
+    const secs = safe / 1000;
+    return Number.isInteger(secs) ? `${secs}s` : `${secs.toFixed(1)}s`;
+  }
+  const mins = safe / 60_000;
+  return Number.isInteger(mins) ? `${mins}m` : `${mins.toFixed(1)}m`;
+}
+
 export function resolveActiveClipAtTime(
   clips: readonly TimelineClip[],
   playheadMs: number,

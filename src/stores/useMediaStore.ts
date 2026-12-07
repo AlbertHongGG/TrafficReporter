@@ -7,6 +7,7 @@ import {
   type MediaFile,
   type MediaWorkspaceSnapshot,
 } from '../bindings/tauri';
+import { notify } from '../features/notifications/useNotificationStore';
 
 type SpectaResult<T, E> = { status: 'ok'; data: T } | { status: 'error'; error: E };
 
@@ -24,11 +25,9 @@ export function selectActiveFile(snapshot: MediaWorkspaceSnapshot): MediaFile | 
 
 interface MediaStoreState {
   snapshot: MediaWorkspaceSnapshot;
-  noticeMessage: string | null;
   isImporting: boolean;
   selectedMarkerId: string | null;
 
-  setNotice: (message: string | null) => void;
   setSelectedMarkerId: (markerId: string | null) => void;
   applySnapshot: (next: MediaWorkspaceSnapshot) => void;
   initSync: () => Promise<() => void>;
@@ -70,7 +69,7 @@ export const useMediaStore = create<MediaStoreState>((set, get) => {
       const next = unwrap(await action());
       get().applySnapshot(next);
     } catch (err) {
-      set({ noticeMessage: err instanceof Error ? err.message : String(err) });
+      notify.error(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -90,11 +89,9 @@ export const useMediaStore = create<MediaStoreState>((set, get) => {
 
   return {
     snapshot: EMPTY_SNAPSHOT,
-    noticeMessage: null,
     isImporting: false,
     selectedMarkerId: null,
 
-    setNotice: (message) => set({ noticeMessage: message }),
     setSelectedMarkerId: (markerId) => set({ selectedMarkerId: markerId }),
 
     applySnapshot: (next) => {
@@ -119,19 +116,19 @@ export const useMediaStore = create<MediaStoreState>((set, get) => {
         const initial = unwrap(await commands.mediaGetSnapshot());
         get().applySnapshot(initial);
       } catch (err) {
-        set({ noticeMessage: err instanceof Error ? err.message : String(err) });
+        notify.error(err instanceof Error ? err.message : String(err));
       }
       return unlisten;
     },
 
     importFiles: async (paths) => {
       if (paths.length === 0) return;
-      set({ isImporting: true, noticeMessage: null });
+      set({ isImporting: true });
       try {
         const next = unwrap(await commands.mediaImportFiles(paths));
         get().applySnapshot(next);
       } catch (err) {
-        set({ noticeMessage: err instanceof Error ? err.message : String(err) });
+        notify.error(err instanceof Error ? err.message : String(err), 'Import Failed');
       } finally {
         set({ isImporting: false });
       }
@@ -202,6 +199,15 @@ export const useMediaStore = create<MediaStoreState>((set, get) => {
     updateMarker: async (markerId, rect) => {
       const active = selectActiveFile(get().snapshot);
       if (!active) return;
+      // Optimistic local update prevents snap-back flicker during async IPC round-trip.
+      patchActiveFileLocal((file) => ({
+        ...file,
+        markers: file.markers.map((m) =>
+          m.id === markerId
+            ? { ...m, x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+            : m,
+        ),
+      }));
       await runCommand(() => commands.mediaUpdateMarker(active.id, markerId, rect));
     },
 

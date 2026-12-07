@@ -64,6 +64,7 @@ export type MediaFile = {
 	zoom: number | null,
 	previewMuted: boolean,
 	previewVolume: number | null,
+	thumbnailPath: string | null,
 	canUndo: boolean,
 	canRedo: boolean,
 };

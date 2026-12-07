@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import { Film, Link2, Trash2 } from 'lucide-react';
 import type { MediaFile } from '../../bindings/tauri';
 import { formatTransportTime } from '../timeline/timelineMath';
-import { getVideoThumbnail } from './videoThumbnail';
 import styles from './MediaBin.module.css';
 
 interface MediaFileCardProps {
@@ -21,18 +21,7 @@ export const MediaFileCard: React.FC<MediaFileCardProps> = ({
   onRemove,
 }) => {
   const isMissing = file.status === 'missing';
-  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isMissing) return;
-    let active = true;
-    void getVideoThumbnail(file.path).then((url) => {
-      if (active && url) setThumbUrl(url);
-    });
-    return () => {
-      active = false;
-    };
-  }, [file.path, isMissing]);
+  const thumbSrc = !isMissing && file.thumbnailPath ? convertFileSrc(file.thumbnailPath) : null;
 
   const cardClasses = [
     styles.assetCard,
@@ -46,8 +35,8 @@ export const MediaFileCard: React.FC<MediaFileCardProps> = ({
     <div className={cardClasses}>
       <button type="button" className={styles.assetSelectBtn} onClick={() => onSelect(file.id)}>
         <div className={styles.assetVisual}>
-          {thumbUrl && !isMissing ? (
-            <img className={styles.assetThumb} src={thumbUrl} alt={file.name} />
+          {thumbSrc ? (
+            <img className={styles.assetThumb} src={thumbSrc} alt={file.name} />
           ) : (
             <Film size={16} />
           )}

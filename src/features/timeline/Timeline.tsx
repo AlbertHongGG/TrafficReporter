@@ -38,7 +38,6 @@ export const Timeline: React.FC<TimelineProps> = ({
   const [scrollLeft, setScrollLeft] = useState(0);
 
   const setZoom = useMediaStore((s) => s.setZoom);
-  const selectClips = useMediaStore((s) => s.selectClips);
 
   const clips = useMemo(() => activeFile?.clips ?? [], [activeFile]);
   const timelineDurationMs = useMemo(() => getTimelineDurationMs(clips), [clips]);
@@ -82,8 +81,6 @@ export const Timeline: React.FC<TimelineProps> = ({
   const handleScrubStart = useTimelineScrub({
     zoomRef,
     hasActiveFile: Boolean(activeFile),
-    hasSelectedClips: (activeFile?.selectedClipIds.length ?? 0) > 0,
-    onClearSelection: () => void selectClips([]),
     onSeekTo: seekTo,
     onScrubStateChange,
   });

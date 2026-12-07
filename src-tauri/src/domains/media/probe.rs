@@ -1,5 +1,9 @@
-use std::path::Path;
+use std::collections::hash_map::DefaultHasher;
+use std::fs;
+use std::hash::{Hash, Hasher};
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::UNIX_EPOCH;
 
 use serde::Deserialize;
 
@@ -43,6 +47,65 @@ fn parse_frame_rate(raw: Option<&str>) -> Option<f64> {
     }
     let val: f64 = text.parse().ok()?;
     (val > 0.0).then_some(val)
+}
+
+fn thumbnail_cache_path(path: &Path) -> Option<PathBuf> {
+    let meta = fs::metadata(path).ok()?;
+    let modified_secs = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+
+    let mut hasher = DefaultHasher::new();
+    path.to_string_lossy().hash(&mut hasher);
+    meta.len().hash(&mut hasher);
+    modified_secs.hash(&mut hasher);
+    let key = format!("{:016x}.jpg", hasher.finish());
+
+    let dir = std::env::temp_dir()
+        .join("traffic-reporter")
+        .join("thumbnails");
+    fs::create_dir_all(&dir).ok()?;
+    Some(dir.join(key))
+}
+
+fn extract_thumbnail_sync(path_str: &str, duration_ms: u32) -> Option<String> {
+    let path = Path::new(path_str);
+    let out_path = thumbnail_cache_path(path)?;
+    if out_path.exists() && fs::metadata(&out_path).map(|m| m.len() > 0).unwrap_or(false) {
+        return Some(out_path.to_string_lossy().into_owned());
+    }
+
+    let seek_sec = ((duration_ms as f64 / 1000.0) * 0.1).clamp(0.0, 0.5);
+    let seek_arg = format!("{seek_sec:.3}");
+    let out_arg = out_path.to_string_lossy().into_owned();
+
+    let ffmpeg_bin = resolve_binary("ffmpeg");
+    let mut cmd = Command::new(&ffmpeg_bin);
+    apply_no_window(&mut cmd);
+    cmd.args([
+        "-y",
+        "-ss",
+        &seek_arg,
+        "-i",
+        path_str,
+        "-frames:v",
+        "1",
+        "-vf",
+        "scale=160:-1",
+        "-q:v",
+        "4",
+        &out_arg,
+    ]);
+
+    let status = cmd.status().ok()?;
+    if status.success() && fs::metadata(&out_path).map(|m| m.len() > 0).unwrap_or(false) {
+        Some(out_arg)
+    } else {
+        None
+    }
 }
 
 fn probe_sync(path_str: &str) -> AppResult<ProbedMediaInfo> {
@@ -112,6 +175,8 @@ fn probe_sync(path_str: &str) -> AppResult<ProbedMediaInfo> {
         .unwrap_or(path_str)
         .to_string();
 
+    let thumbnail_path = extract_thumbnail_sync(path_str, duration_ms);
+
     Ok(ProbedMediaInfo {
         name,
         path: path_str.to_string(),
@@ -120,6 +185,7 @@ fn probe_sync(path_str: &str) -> AppResult<ProbedMediaInfo> {
         height: video_stream.height.unwrap_or(0),
         fps,
         has_audio,
+        thumbnail_path,
     })
 }
 

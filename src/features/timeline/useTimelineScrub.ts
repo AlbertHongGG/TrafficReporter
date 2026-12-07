@@ -11,8 +11,6 @@ interface ScrubState {
 interface UseTimelineScrubOptions {
   zoomRef: React.MutableRefObject<number>;
   hasActiveFile: boolean;
-  hasSelectedClips: boolean;
-  onClearSelection: () => void;
   onSeekTo: (timeMs: number, preservePlayback: boolean, commit: boolean) => void;
   onScrubStateChange: (isScrubbing: boolean) => void;
 }
@@ -20,8 +18,6 @@ interface UseTimelineScrubOptions {
 export function useTimelineScrub({
   zoomRef,
   hasActiveFile,
-  hasSelectedClips,
-  onClearSelection,
   onSeekTo,
   onScrubStateChange,
 }: UseTimelineScrubOptions) {
@@ -49,12 +45,10 @@ export function useTimelineScrub({
       surfaceEl.setPointerCapture?.(event.pointerId);
 
       const preservePlayback = playbackClock.getSnapshot().isPlaying;
-      if (hasSelectedClips) onClearSelection();
-
       seekFromClientX(event.clientX, surfaceEl, preservePlayback, false);
       setScrub({ pointerId: event.pointerId, surfaceEl, preservePlayback });
     },
-    [hasActiveFile, hasSelectedClips, onClearSelection, seekFromClientX],
+    [hasActiveFile, seekFromClientX],
   );
 
   useEffect(() => {

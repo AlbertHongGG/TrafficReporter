@@ -32,6 +32,19 @@ fn apply_edit_state(file: &mut MediaFile, state: EditState) {
     file.clips = state.clips;
     file.selected_clip_ids = state.selected_clip_ids;
     file.markers = state.markers;
+    normalize_clip_selection(file);
+}
+
+fn normalize_clip_selection(file: &mut MediaFile) {
+    file.selected_clip_ids
+        .retain(|id| file.clips.iter().any(|c| &c.id == id));
+    if file.clips.len() == 1 {
+        file.selected_clip_ids = vec![file.clips[0].id.clone()];
+    } else if file.selected_clip_ids.is_empty() {
+        if let Some(first) = file.clips.first() {
+            file.selected_clip_ids = vec![first.id.clone()];
+        }
+    }
 }
 
 fn clamp_marker_rect(rect: MarkerRect) -> MarkerRect {
@@ -102,6 +115,7 @@ impl MediaStore {
                 existing.height = info.height;
                 existing.fps = info.fps;
                 existing.has_audio = info.has_audio;
+                existing.thumbnail_path = info.thumbnail_path;
                 existing.status = MediaStatus::Ready;
                 last_id = Some(existing.id.clone());
                 continue;
@@ -134,6 +148,7 @@ impl MediaStore {
                 zoom: DEFAULT_ZOOM,
                 preview_muted: false,
                 preview_volume: DEFAULT_PREVIEW_VOLUME,
+                thumbnail_path: info.thumbnail_path,
                 can_undo: false,
                 can_redo: false,
             });
@@ -160,6 +175,7 @@ impl MediaStore {
         file.height = info.height;
         file.fps = info.fps;
         file.has_audio = info.has_audio;
+        file.thumbnail_path = info.thumbnail_path;
         file.status = MediaStatus::Ready;
         Ok(self.bump())
     }
@@ -199,6 +215,7 @@ impl MediaStore {
     ) -> AppResult<MediaWorkspaceSnapshot> {
         let file = self.find_file_mut(file_id)?;
         file.selected_clip_ids = clip_ids;
+        normalize_clip_selection(file);
         Ok(self.bump())
     }
 
@@ -347,12 +364,7 @@ impl MediaStore {
         self.record_undo(file_id)?;
         let file = self.find_file_mut(file_id)?;
         file.clips.retain(|c| !clip_ids.contains(&c.id));
-        file.selected_clip_ids.retain(|id| !clip_ids.contains(id));
-        if file.selected_clip_ids.is_empty() {
-            if let Some(first) = file.clips.first() {
-                file.selected_clip_ids = vec![first.id.clone()];
-            }
-        }
+        normalize_clip_selection(file);
         Ok(self.bump())
     }
 
@@ -530,7 +542,19 @@ mod tests {
             height: 1080,
             fps: 30.0,
             has_audio: true,
+            thumbnail_path: None,
         }
+    }
+
+    #[test]
+    fn single_clip_remains_selected_even_if_cleared() {
+        let mut store = MediaStore::default();
+        let snap = store.import_files(vec![sample_probe("C:/video/a.mp4", 5_000)]);
+        let file_id = snap.active_file_id.unwrap();
+        let clip_id = snap.files[0].clips[0].id.clone();
+
+        let after_clear = store.select_clips(&file_id, Vec::new()).unwrap();
+        assert_eq!(after_clear.files[0].selected_clip_ids, vec![clip_id]);
     }
 
     #[test]
