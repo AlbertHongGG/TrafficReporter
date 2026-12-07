@@ -49,3 +49,5 @@ datasets/*
 __pycache__/
 .env
 .omo
+
+Reference/
