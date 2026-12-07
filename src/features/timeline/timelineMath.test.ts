@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clipDurationMs,
+  formatPreciseTime,
   formatRulerLabel,
   formatTransportTime,
   getTimelineDurationMs,
@@ -16,11 +17,13 @@ describe('timelineMath', () => {
     expect(pxToMs(120, 0)).toBe(0);
   });
 
-  it('formats transport time and ruler labels', () => {
+  it('formats transport time, precise ms time, and ruler labels', () => {
     expect(formatTransportTime(0)).toBe('0:00');
     expect(formatTransportTime(65_000)).toBe('1:05');
-    expect(formatRulerLabel(500)).toBe('500ms');
-    expect(formatRulerLabel(1000)).toBe('0:01');
+    expect(formatPreciseTime(0)).toBe('0:00.000');
+    expect(formatPreciseTime(9_420)).toBe('0:09.420');
+    expect(formatRulerLabel(9_250, 250)).toBe('0:09.250');
+    expect(formatRulerLabel(1000, 1000)).toBe('0:01');
   });
 
   it('resolves active clip and timeline duration', () => {

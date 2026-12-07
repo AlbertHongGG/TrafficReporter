@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Film, Link2, Trash2 } from 'lucide-react';
 import type { MediaFile } from '../../bindings/tauri';
 import { formatTransportTime } from '../timeline/timelineMath';
+import { getVideoThumbnail } from './videoThumbnail';
 import styles from './MediaBin.module.css';
 
 interface MediaFileCardProps {
@@ -20,6 +21,19 @@ export const MediaFileCard: React.FC<MediaFileCardProps> = ({
   onRemove,
 }) => {
   const isMissing = file.status === 'missing';
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isMissing) return;
+    let active = true;
+    void getVideoThumbnail(file.path).then((url) => {
+      if (active && url) setThumbUrl(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [file.path, isMissing]);
+
   const cardClasses = [
     styles.assetCard,
     isMissing ? styles.assetCardMissing : '',
@@ -32,7 +46,11 @@ export const MediaFileCard: React.FC<MediaFileCardProps> = ({
     <div className={cardClasses}>
       <button type="button" className={styles.assetSelectBtn} onClick={() => onSelect(file.id)}>
         <div className={styles.assetVisual}>
-          <Film size={16} />
+          {thumbUrl && !isMissing ? (
+            <img className={styles.assetThumb} src={thumbUrl} alt={file.name} />
+          ) : (
+            <Film size={16} />
+          )}
         </div>
         <div className={styles.assetMeta}>
           <strong>{file.name}</strong>

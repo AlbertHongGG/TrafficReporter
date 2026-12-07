@@ -188,13 +188,78 @@ pub fn media_set_clips_muted(
 
 #[tauri::command]
 #[specta::specta]
-pub fn media_set_marker(
+pub fn media_add_marker(
     app: AppHandle,
     state: State<'_, AppState>,
     file_id: String,
-    marker: Option<MarkerRect>,
+    rect: Option<MarkerRect>,
 ) -> AppResult<MediaWorkspaceSnapshot> {
-    let snapshot = state.write_media()?.set_marker(&file_id, marker)?;
+    let snapshot = state.write_media()?.add_marker(&file_id, rect)?;
+    emit_snapshot(&app, &snapshot)?;
+    Ok(snapshot)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn media_update_marker(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    file_id: String,
+    marker_id: String,
+    rect: MarkerRect,
+) -> AppResult<MediaWorkspaceSnapshot> {
+    let snapshot = state
+        .write_media()?
+        .update_marker(&file_id, &marker_id, rect)?;
+    emit_snapshot(&app, &snapshot)?;
+    Ok(snapshot)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn media_remove_marker(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    file_id: String,
+    marker_id: String,
+) -> AppResult<MediaWorkspaceSnapshot> {
+    let snapshot = state.write_media()?.remove_marker(&file_id, &marker_id)?;
+    emit_snapshot(&app, &snapshot)?;
+    Ok(snapshot)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn media_clear_markers(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    file_id: String,
+) -> AppResult<MediaWorkspaceSnapshot> {
+    let snapshot = state.write_media()?.clear_markers(&file_id)?;
+    emit_snapshot(&app, &snapshot)?;
+    Ok(snapshot)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn media_undo(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    file_id: String,
+) -> AppResult<MediaWorkspaceSnapshot> {
+    let snapshot = state.write_media()?.undo(&file_id)?;
+    emit_snapshot(&app, &snapshot)?;
+    Ok(snapshot)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn media_redo(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    file_id: String,
+) -> AppResult<MediaWorkspaceSnapshot> {
+    let snapshot = state.write_media()?.redo(&file_id)?;
     emit_snapshot(&app, &snapshot)?;
     Ok(snapshot)
 }

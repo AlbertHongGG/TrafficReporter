@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { playbackClock } from '../../stores/playbackClock';
-import { formatRulerLabel } from '../timeline/timelineMath';
+import { formatPreciseTime } from '../timeline/timelineMath';
 import styles from './TransportBar.module.css';
 
 interface TimecodeDisplayProps {
@@ -13,7 +13,7 @@ export const TimecodeDisplay: React.FC<TimecodeDisplayProps> = ({ durationMs }) 
   useEffect(() => {
     const update = (ms: number) => {
       if (currentRef.current) {
-        currentRef.current.textContent = formatRulerLabel(ms);
+        currentRef.current.textContent = formatPreciseTime(ms);
       }
     };
     update(playbackClock.getSnapshot().playheadMs);
@@ -23,10 +23,10 @@ export const TimecodeDisplay: React.FC<TimecodeDisplayProps> = ({ durationMs }) 
   return (
     <div className={styles.timeDisplay}>
       <span ref={currentRef} className={styles.timecode}>
-        {formatRulerLabel(0)}
+        {formatPreciseTime(0)}
       </span>
       <span className={styles.timecodeDivider}>/</span>
-      <span className={styles.timecodeDuration}>{formatRulerLabel(durationMs)}</span>
+      <span className={styles.timecodeDuration}>{formatPreciseTime(durationMs)}</span>
     </div>
   );
 };

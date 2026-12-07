@@ -64,7 +64,7 @@ export const VolumeControl: React.FC<VolumeControlProps> = ({
   const effectivePercent = muted ? 0 : Math.round(clamp01(volume) * 100);
 
   return (
-    <div className={`${styles.volumeGroup} ${dragging ? styles.volumeGroupActive : ''}`}>
+    <div className={styles.volumeGroup}>
       <IconButton
         onClick={onToggleMute}
         disabled={disabled}
@@ -94,6 +94,10 @@ export const VolumeControl: React.FC<VolumeControlProps> = ({
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
       >
+        <div className={styles.volumeTooltip} style={{ left: `${effectivePercent}%` }}>
+          {muted ? 'Muted' : `${effectivePercent}%`}
+        </div>
+
         <div className={styles.trackRail}>
           <div
             className={`${styles.trackFill} ${muted ? styles.trackFillMuted : ''}`}
@@ -102,8 +106,6 @@ export const VolumeControl: React.FC<VolumeControlProps> = ({
           <div className={styles.trackIndicator} style={{ left: `${effectivePercent}%` }} />
         </div>
       </div>
-
-      <span className={styles.volumeReadout}>{effectivePercent}%</span>
     </div>
   );
 };

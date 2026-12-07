@@ -28,9 +28,12 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   const setPreviewVolume = useMediaStore((s) => s.setPreviewVolume);
 
   const clips = activeFile?.clips ?? [];
+  const selectedIds = activeFile?.selectedClipIds ?? [];
   const durationMs = getTimelineDurationMs(clips);
   const hasClips = clips.length > 0;
-  const hasSelectedClip = (activeFile?.selectedClipIds.length ?? 0) > 0;
+  const hasSelectedClip = selectedIds.length > 0;
+  const remainingAfterDelete = clips.filter((c) => !selectedIds.includes(c.id)).length;
+  const canDeleteSelected = hasSelectedClip && remainingAfterDelete >= 1;
   const trackMuted = hasClips && clips.every((c) => c.muted);
 
   return (
@@ -41,6 +44,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         <ClipActionGroup
           hasClips={hasClips}
           hasSelectedClip={hasSelectedClip}
+          canDeleteSelected={canDeleteSelected}
           trackMuted={trackMuted}
           onToggleTrackMute={() => void toggleTrackMuted()}
           onSplitAtPlayhead={(ms) => void splitSelectedClip(ms)}

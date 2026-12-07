@@ -1,13 +1,13 @@
 import type { TimelineClip } from '../../bindings/tauri';
 
 export const MIN_ZOOM = 5;
-export const MAX_ZOOM = 600;
+export const MAX_ZOOM = 4000;
 export const DEFAULT_ZOOM = 60;
 export const MIN_CLIP_DURATION_MS = 100;
 export const TIMELINE_LABEL_WIDTH_PX = 120;
 
 const RULER_STEP_CANDIDATES_MS = [
-  1, 2, 5, 10, 20, 50, 100, 250, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000,
+  5, 10, 25, 50, 100, 250, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000,
 ];
 
 export function clamp(value: number, min: number, max: number): number {
@@ -52,10 +52,19 @@ export function formatTransportTime(ms: number): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-export function formatRulerLabel(ms: number): string {
+export function formatPreciseTime(ms: number): string {
   const safeMs = Math.max(0, Math.round(ms));
-  if (safeMs < 1000 && safeMs % 1000 !== 0) {
-    return `${safeMs}ms`;
+  const totalSeconds = Math.floor(safeMs / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  const millis = safeMs % 1000;
+  return `${minutes}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
+}
+
+export function formatRulerLabel(ms: number, stepMs = 1000): string {
+  const safeMs = Math.max(0, Math.round(ms));
+  if (stepMs < 1000) {
+    return formatPreciseTime(safeMs);
   }
   return formatTransportTime(safeMs);
 }

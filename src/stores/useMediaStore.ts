@@ -10,13 +10,9 @@ import {
 
 type SpectaResult<T, E> = { status: 'ok'; data: T } | { status: 'error'; error: E };
 
-function formatAppError(error: AppError): string {
-  return error.message;
-}
-
 function unwrap<T>(result: SpectaResult<T, AppError>): T {
   if (result.status === 'error') {
-    throw new Error(formatAppError(result.error));
+    throw new Error(result.error.message);
   }
   return result.data;
 }
@@ -30,8 +26,10 @@ interface MediaStoreState {
   snapshot: MediaWorkspaceSnapshot;
   noticeMessage: string | null;
   isImporting: boolean;
+  selectedMarkerId: string | null;
 
   setNotice: (message: string | null) => void;
+  setSelectedMarkerId: (markerId: string | null) => void;
   applySnapshot: (next: MediaWorkspaceSnapshot) => void;
   initSync: () => Promise<() => void>;
 
@@ -46,7 +44,13 @@ interface MediaStoreState {
   splitSelectedClip: (playheadMs: number) => Promise<void>;
   deleteSelectedClips: () => Promise<void>;
   toggleTrackMuted: () => Promise<void>;
-  setMarker: (marker: MarkerRect | null) => Promise<void>;
+
+  addMarker: (rect?: MarkerRect | null) => Promise<void>;
+  updateMarker: (markerId: string, rect: MarkerRect) => Promise<void>;
+  removeMarker: (markerId: string) => Promise<void>;
+  clearMarkers: () => Promise<void>;
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
 
   setZoom: (zoom: number) => void;
   setPreviewMuted: (muted: boolean) => void;
@@ -88,13 +92,22 @@ export const useMediaStore = create<MediaStoreState>((set, get) => {
     snapshot: EMPTY_SNAPSHOT,
     noticeMessage: null,
     isImporting: false,
+    selectedMarkerId: null,
 
     setNotice: (message) => set({ noticeMessage: message }),
+    setSelectedMarkerId: (markerId) => set({ selectedMarkerId: markerId }),
 
     applySnapshot: (next) => {
       set((state) => {
         if (next.revision < state.snapshot.revision) return state;
-        return { snapshot: next };
+        const active = selectActiveFile(next);
+        const markerStillExists =
+          state.selectedMarkerId &&
+          active?.markers.some((m) => m.id === state.selectedMarkerId);
+        return {
+          snapshot: next,
+          selectedMarkerId: markerStillExists ? state.selectedMarkerId : null,
+        };
       });
     },
 
@@ -180,10 +193,40 @@ export const useMediaStore = create<MediaStoreState>((set, get) => {
       await runCommand(() => commands.mediaSetClipsMuted(active.id, [], !allMuted));
     },
 
-    setMarker: async (marker) => {
+    addMarker: async (rect = null) => {
       const active = selectActiveFile(get().snapshot);
       if (!active) return;
-      await runCommand(() => commands.mediaSetMarker(active.id, marker));
+      await runCommand(() => commands.mediaAddMarker(active.id, rect));
+    },
+
+    updateMarker: async (markerId, rect) => {
+      const active = selectActiveFile(get().snapshot);
+      if (!active) return;
+      await runCommand(() => commands.mediaUpdateMarker(active.id, markerId, rect));
+    },
+
+    removeMarker: async (markerId) => {
+      const active = selectActiveFile(get().snapshot);
+      if (!active) return;
+      await runCommand(() => commands.mediaRemoveMarker(active.id, markerId));
+    },
+
+    clearMarkers: async () => {
+      const active = selectActiveFile(get().snapshot);
+      if (!active) return;
+      await runCommand(() => commands.mediaClearMarkers(active.id));
+    },
+
+    undo: async () => {
+      const active = selectActiveFile(get().snapshot);
+      if (!active || !active.canUndo) return;
+      await runCommand(() => commands.mediaUndo(active.id));
+    },
+
+    redo: async () => {
+      const active = selectActiveFile(get().snapshot);
+      if (!active || !active.canRedo) return;
+      await runCommand(() => commands.mediaRedo(active.id));
     },
 
     setZoom: (zoom) => {

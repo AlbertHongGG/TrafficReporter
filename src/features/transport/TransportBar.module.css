@@ -22,7 +22,8 @@
   align-items: baseline;
   gap: 4px;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
   padding: 0 2px;
 }
 

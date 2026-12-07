@@ -1,34 +1,53 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { MarkerRect, MediaFile } from '../../bindings/tauri';
+import type { MediaFile, RoiMarker } from '../../bindings/tauri';
 import { useMediaStore } from '../../stores/useMediaStore';
 import { clamp } from '../timeline/timelineMath';
 import type { PreviewViewport } from './useVideoPlayback';
 
-type NormalizedRect = { x: number; y: number; width: number; height: number };
+export interface NormalizedRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
-type DragMode =
-  | { type: 'move'; pointerId: number; startX: number; startY: number; origin: NormalizedRect }
-  | { type: 'resize'; pointerId: number; startX: number; startY: number; origin: NormalizedRect };
+type DragState =
+  | {
+      type: 'move';
+      markerId: string;
+      pointerId: number;
+      startX: number;
+      startY: number;
+      origin: NormalizedRect;
+    }
+  | {
+      type: 'resize';
+      markerId: string;
+      pointerId: number;
+      startX: number;
+      startY: number;
+      origin: NormalizedRect;
+    };
 
-const DEFAULT_MARKER: NormalizedRect = { x: 0.35, y: 0.35, width: 0.3, height: 0.3 };
-
-function normalizeMarker(rect: MarkerRect | null | undefined): NormalizedRect | null {
-  if (!rect) return null;
+function toNormalizedRect(marker: RoiMarker): NormalizedRect {
   return {
-    x: rect.x ?? 0.35,
-    y: rect.y ?? 0.35,
-    width: rect.width ?? 0.3,
-    height: rect.height ?? 0.3,
+    x: marker.x ?? 0.32,
+    y: marker.y ?? 0.32,
+    width: marker.width ?? 0.28,
+    height: marker.height ?? 0.28,
   };
 }
 
 export function useMarkerDrag(activeFile: MediaFile | null, viewport: PreviewViewport) {
-  const setMarker = useMediaStore((s) => s.setMarker);
-  const [drag, setDrag] = useState<DragMode | null>(null);
-  const [draftMarker, setDraftMarker] = useState<NormalizedRect | null>(null);
+  const addMarker = useMediaStore((s) => s.addMarker);
+  const updateMarker = useMediaStore((s) => s.updateMarker);
+  const removeMarker = useMediaStore((s) => s.removeMarker);
+  const clearMarkers = useMediaStore((s) => s.clearMarkers);
+  const selectedMarkerId = useMediaStore((s) => s.selectedMarkerId);
+  const setSelectedMarkerId = useMediaStore((s) => s.setSelectedMarkerId);
 
-  const markerRect = normalizeMarker(activeFile?.markerRect);
-  const displayedMarker = draftMarker ?? markerRect;
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const [draftRect, setDraftRect] = useState<NormalizedRect | null>(null);
 
   useEffect(() => {
     if (!drag || viewport.width <= 0 || viewport.height <= 0) return;
@@ -39,13 +58,13 @@ export function useMarkerDrag(activeFile: MediaFile | null, viewport: PreviewVie
       const dy = (event.clientY - drag.startY) / viewport.height;
 
       if (drag.type === 'move') {
-        setDraftMarker({
+        setDraftRect({
           ...drag.origin,
           x: clamp(drag.origin.x + dx, 0, 1 - drag.origin.width),
           y: clamp(drag.origin.y + dy, 0, 1 - drag.origin.height),
         });
       } else {
-        setDraftMarker({
+        setDraftRect({
           ...drag.origin,
           width: clamp(drag.origin.width + dx, 0.04, 1 - drag.origin.x),
           height: clamp(drag.origin.height + dy, 0.04, 1 - drag.origin.y),
@@ -55,9 +74,10 @@ export function useMarkerDrag(activeFile: MediaFile | null, viewport: PreviewVie
 
     const handleUp = (event: PointerEvent) => {
       if (event.pointerId !== drag.pointerId) return;
+      const markerId = drag.markerId;
       setDrag(null);
-      setDraftMarker((current) => {
-        if (current) void setMarker(current);
+      setDraftRect((current) => {
+        if (current) void updateMarker(markerId, current);
         return null;
       });
     };
@@ -70,70 +90,93 @@ export function useMarkerDrag(activeFile: MediaFile | null, viewport: PreviewVie
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
     };
-  }, [drag, setMarker, viewport.height, viewport.width]);
+  }, [drag, updateMarker, viewport.height, viewport.width]);
 
-  const handleCreateMarker = useCallback(() => {
+  const handleAddMarker = useCallback(() => {
     if (!activeFile) return;
-    if (!activeFile.markerRect) {
-      void setMarker(DEFAULT_MARKER);
-    }
-  }, [activeFile, setMarker]);
+    void addMarker(null);
+  }, [activeFile, addMarker]);
 
-  const handleClearMarker = useCallback(() => {
-    if (!activeFile?.markerRect) return;
-    void setMarker(null);
-  }, [activeFile?.markerRect, setMarker]);
+  const handleRemoveMarker = useCallback(
+    (markerId: string) => {
+      void removeMarker(markerId);
+    },
+    [removeMarker],
+  );
 
-  const handleMoveStart = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0 || !markerRect) return;
+  const handleClearMarkers = useCallback(() => {
+    if (!activeFile || activeFile.markers.length === 0) return;
+    void clearMarkers();
+  }, [activeFile, clearMarkers]);
+
+  const startMove = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>, marker: RoiMarker) => {
+      if (event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
-      setDraftMarker(markerRect);
+      const origin = toNormalizedRect(marker);
+      setSelectedMarkerId(marker.id);
+      setDraftRect(origin);
       setDrag({
         type: 'move',
+        markerId: marker.id,
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
-        origin: markerRect,
+        origin,
       });
     },
-    [markerRect],
+    [setSelectedMarkerId],
   );
 
-  const handleResizeStart = useCallback(
-    (event: React.PointerEvent<HTMLButtonElement>) => {
-      if (event.button !== 0 || !markerRect) return;
+  const startResize = useCallback(
+    (event: React.PointerEvent<HTMLButtonElement>, marker: RoiMarker) => {
+      if (event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
-      setDraftMarker(markerRect);
+      const origin = toNormalizedRect(marker);
+      setSelectedMarkerId(marker.id);
+      setDraftRect(origin);
       setDrag({
         type: 'resize',
+        markerId: marker.id,
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
-        origin: markerRect,
+        origin,
       });
     },
-    [markerRect],
+    [setSelectedMarkerId],
   );
 
-  const markerStyle: React.CSSProperties | undefined =
-    displayedMarker && viewport.width > 0
-      ? {
-          left: `${viewport.left + displayedMarker.x * viewport.width}px`,
-          top: `${viewport.top + displayedMarker.y * viewport.height}px`,
-          width: `${displayedMarker.width * viewport.width}px`,
-          height: `${displayedMarker.height * viewport.height}px`,
-        }
-      : undefined;
+  const markers = activeFile?.markers ?? [];
+  const positionedMarkers =
+    viewport.width > 0
+      ? markers.map((marker, index) => {
+          const isDragging = drag?.markerId === marker.id;
+          const rect = isDragging && draftRect ? draftRect : toNormalizedRect(marker);
+          return {
+            marker,
+            index: index + 1,
+            selected: selectedMarkerId === marker.id,
+            dragging: isDragging,
+            style: {
+              left: `${viewport.left + rect.x * viewport.width}px`,
+              top: `${viewport.top + rect.y * viewport.height}px`,
+              width: `${rect.width * viewport.width}px`,
+              height: `${rect.height * viewport.height}px`,
+            } satisfies React.CSSProperties,
+          };
+        })
+      : [];
 
   return {
-    markerStyle,
-    hasMarker: Boolean(activeFile?.markerRect),
-    handleCreateMarker,
-    handleClearMarker,
-    handleMoveStart,
-    handleResizeStart,
+    positionedMarkers,
+    markerCount: markers.length,
+    handleAddMarker,
+    handleRemoveMarker,
+    handleClearMarkers,
+    startMove,
+    startResize,
   };
 }

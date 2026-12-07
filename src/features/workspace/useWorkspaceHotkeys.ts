@@ -21,28 +21,53 @@ export function useWorkspaceHotkeys({
         return;
       }
 
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) {
+          void useMediaStore.getState().redo();
+        } else {
+          void useMediaStore.getState().undo();
+        }
+        return;
+      }
+
+      if (mod && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        void useMediaStore.getState().redo();
+        return;
+      }
+
       if (event.code === 'Space') {
         event.preventDefault();
         togglePlay();
         return;
       }
 
-      if (event.code === 'ArrowLeft') {
+      if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
         event.preventDefault();
-        seekBy(-33);
-        return;
-      }
-
-      if (event.code === 'ArrowRight') {
-        event.preventDefault();
-        seekBy(33);
+        const dir = event.code === 'ArrowLeft' ? -1 : 1;
+        const fps = activeFile?.fps && activeFile.fps > 0 ? activeFile.fps : 30;
+        const stepMs = event.shiftKey
+          ? 1
+          : event.altKey
+            ? 100
+            : Math.max(1, Math.round(1000 / fps));
+        seekBy(dir * stepMs);
         return;
       }
 
       if (!activeFile) return;
 
       if (event.key === 'Delete' || event.key === 'Backspace') {
-        void useMediaStore.getState().deleteSelectedClips();
+        const store = useMediaStore.getState();
+        if (store.selectedMarkerId) {
+          void store.removeMarker(store.selectedMarkerId);
+          return;
+        }
+        if (activeFile.clips.length > activeFile.selectedClipIds.length) {
+          void store.deleteSelectedClips();
+        }
         return;
       }
 

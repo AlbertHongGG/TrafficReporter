@@ -6,6 +6,7 @@ import styles from './TransportBar.module.css';
 
 interface ClipActionGroupProps {
   hasClips: boolean;
+  canDeleteSelected: boolean;
   hasSelectedClip: boolean;
   trackMuted: boolean;
   onToggleTrackMute: () => void;
@@ -15,6 +16,7 @@ interface ClipActionGroupProps {
 
 export const ClipActionGroup: React.FC<ClipActionGroupProps> = ({
   hasClips,
+  canDeleteSelected,
   hasSelectedClip,
   trackMuted,
   onToggleTrackMute,
@@ -41,7 +43,7 @@ export const ClipActionGroup: React.FC<ClipActionGroupProps> = ({
       </IconButton>
       <IconButton
         onClick={onDeleteSelected}
-        disabled={!hasSelectedClip}
+        disabled={!canDeleteSelected}
         aria-label="Delete selected clip"
       >
         <Trash2 size={14} />

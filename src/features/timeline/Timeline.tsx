@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MediaFile } from '../../bindings/tauri';
 import { playbackClock } from '../../stores/playbackClock';
 import { useMediaStore } from '../../stores/useMediaStore';
@@ -47,20 +47,21 @@ export const Timeline: React.FC<TimelineProps> = ({
   const visibleWidthPx = Math.max(240, viewportWidth - TIMELINE_LABEL_WIDTH_PX);
   const visibleDurationMs = pxToMs(visibleWidthPx, currentZoom);
   const paddingMs = Math.max(MIN_TIMELINE_PADDING_MS, visibleDurationMs * 2);
-  const visibleEndMs = pxToMs(scrollLeft + visibleWidthPx, currentZoom);
-  const rangeEndMs = Math.max(
-    visibleDurationMs,
-    timelineDurationMs + paddingMs,
-    (activeFile?.playheadMs ?? 0) + paddingMs,
-    visibleEndMs + paddingMs,
-  );
+  const rangeEndMs = Math.max(visibleDurationMs, timelineDurationMs + paddingMs);
   const timelineWidthPx = Math.max(visibleWidthPx, Math.round(msToPx(rangeEndMs, currentZoom) + 120));
   const rulerStepMs = useMemo(() => rulerStepForZoom(currentZoom), [currentZoom]);
 
   const rulerTicks = useMemo(() => {
     const padPx = Math.max(visibleWidthPx, 240);
-    const start = Math.max(0, Math.floor(pxToMs(Math.max(0, scrollLeft - padPx), currentZoom) / rulerStepMs) * rulerStepMs);
-    const end = Math.ceil(Math.min(rangeEndMs + rulerStepMs, pxToMs(scrollLeft + visibleWidthPx + padPx, currentZoom)) / rulerStepMs) * rulerStepMs;
+    const start = Math.max(
+      0,
+      Math.floor(pxToMs(Math.max(0, scrollLeft - padPx), currentZoom) / rulerStepMs) * rulerStepMs,
+    );
+    const end =
+      Math.ceil(
+        Math.min(rangeEndMs + rulerStepMs, pxToMs(scrollLeft + visibleWidthPx + padPx, currentZoom)) /
+          rulerStepMs,
+      ) * rulerStepMs;
     const ticks: number[] = [];
     for (let t = start; t <= end; t += rulerStepMs) {
       ticks.push(Math.round(t));
@@ -79,7 +80,6 @@ export const Timeline: React.FC<TimelineProps> = ({
   });
 
   const handleScrubStart = useTimelineScrub({
-    scrollRef,
     zoomRef,
     hasActiveFile: Boolean(activeFile),
     hasSelectedClips: (activeFile?.selectedClipIds.length ?? 0) > 0,
@@ -136,13 +136,15 @@ export const Timeline: React.FC<TimelineProps> = ({
     };
   }, []);
 
-  useEffect(() => {
-    const syncPlayheadCss = (ms: number) => {
-      canvasRef.current?.style.setProperty('--playhead-left', `${msToPx(ms, zoomRef.current)}px`);
-    };
-    syncPlayheadCss(playbackClock.getSnapshot().playheadMs);
-    return playbackClock.subscribe((snap) => syncPlayheadCss(snap.playheadMs));
-  }, [currentZoom, timelineWidthPx, zoomRef]);
+  useLayoutEffect(() => {
+    canvasRef.current?.style.setProperty(
+      '--playhead-left',
+      `${msToPx(playbackClock.getSnapshot().playheadMs, currentZoom)}px`,
+    );
+    return playbackClock.subscribe((snap) => {
+      canvasRef.current?.style.setProperty('--playhead-left', `${msToPx(snap.playheadMs, currentZoom)}px`);
+    });
+  }, [currentZoom]);
 
   const canvasStyle = {
     width: `${timelineWidthPx + TIMELINE_LABEL_WIDTH_PX}px`,

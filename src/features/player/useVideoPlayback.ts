@@ -8,41 +8,17 @@ import {
   getTimelineDurationMs,
   resolveActiveClipAtTime,
 } from '../timeline/timelineMath';
+import { VideoSeekScheduler } from './videoSeekScheduler';
+import { computeContainedViewport, EMPTY_VIEWPORT, type PreviewViewport } from './viewportMath';
 
-export interface PreviewViewport {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
-const EMPTY_VIEWPORT: PreviewViewport = { left: 0, top: 0, width: 0, height: 0 };
-
-function computeContainedViewport(
-  containerWidth: number,
-  containerHeight: number,
-  mediaWidth: number,
-  mediaHeight: number,
-): PreviewViewport {
-  if (containerWidth <= 0 || containerHeight <= 0 || mediaWidth <= 0 || mediaHeight <= 0) {
-    return EMPTY_VIEWPORT;
-  }
-  const containerRatio = containerWidth / containerHeight;
-  const mediaRatio = mediaWidth / mediaHeight;
-  if (mediaRatio > containerRatio) {
-    const width = containerWidth;
-    const height = width / mediaRatio;
-    return { left: 0, top: (containerHeight - height) / 2, width, height };
-  }
-  const height = containerHeight;
-  const width = height * mediaRatio;
-  return { left: (containerWidth - width) / 2, top: 0, width, height };
-}
+export type { PreviewViewport };
 
 export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: boolean) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const seekSchedulerRef = useRef<VideoSeekScheduler | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [hasFrameAtPlayhead, setHasFrameAtPlayhead] = useState(true);
   const [viewport, setViewport] = useState<PreviewViewport>(EMPTY_VIEWPORT);
 
   const activeFileRef = useRef(activeFile);
@@ -54,6 +30,13 @@ export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: bool
 
   const lastHubSyncRef = useRef(0);
   const timelineDurationMs = activeFile ? getTimelineDurationMs(activeFile.clips) : 0;
+
+  const getScheduler = useCallback(() => {
+    if (!seekSchedulerRef.current) {
+      seekSchedulerRef.current = new VideoSeekScheduler();
+    }
+    return seekSchedulerRef.current;
+  }, []);
 
   const updateViewport = useCallback(() => {
     const container = containerRef.current;
@@ -77,6 +60,21 @@ export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: bool
     return () => observer.disconnect();
   }, [updateViewport, activeFile?.id]);
 
+  // Attach seek scheduler to video element
+  useEffect(() => {
+    const video = videoRef.current;
+    const scheduler = getScheduler();
+    scheduler.attach(video);
+    if (!video) return;
+
+    const handleSeeked = () => scheduler.onSeeked();
+    video.addEventListener('seeked', handleSeeked);
+    return () => {
+      video.removeEventListener('seeked', handleSeeked);
+      scheduler.clear();
+    };
+  }, [getScheduler]);
+
   // Sync video source when active file changes
   const activeFileId = activeFile?.id ?? null;
   const activeFilePath = activeFile?.path ?? null;
@@ -84,6 +82,7 @@ export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: bool
   useEffect(() => {
     const video = videoRef.current;
     const file = activeFileRef.current;
+    getScheduler().clear();
     playbackClock.update({ playheadMs: file?.playheadMs ?? 0, isPlaying: false });
 
     if (!video || !file || file.status !== 'ready') {
@@ -99,11 +98,11 @@ export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: bool
       video.src = src;
       video.load();
     }
-    const resolved = resolveActiveClipAtTime(file.clips, file.playheadMs ?? 0);
+    const resolved = resolveActiveClipAtTime(file.clips, file.playheadMs);
     if (resolved) {
-      video.currentTime = (resolved.sourceTimeMs ?? 0) / 1000;
+      video.currentTime = resolved.sourceTimeMs / 1000;
     }
-  }, [activeFileId, activeFilePath, activeFileStatus]);
+  }, [activeFileId, activeFilePath, activeFileStatus, getScheduler]);
 
   // Sync volume & mute
   useEffect(() => {
@@ -115,18 +114,25 @@ export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: bool
     video.volume = clamp(activeFile.previewVolume ?? 0.85, 0, 1);
   }, [activeFile]);
 
-  const syncVideoElementToTime = useCallback((timeMs: number) => {
-    const video = videoRef.current;
-    const file = activeFileRef.current;
-    if (!video || !file) return;
-    const resolved = resolveActiveClipAtTime(file.clips, timeMs);
-    if (!resolved) return;
-    const targetSec = resolved.sourceTimeMs / 1000;
-    if (Math.abs(video.currentTime - targetSec) > 0.04) {
-      video.currentTime = targetSec;
-    }
-    video.muted = file.previewMuted || resolved.clip.muted;
-  }, []);
+  const syncVideoElementToTime = useCallback(
+    (timeMs: number, useCoalescedSeek: boolean) => {
+      const video = videoRef.current;
+      const file = activeFileRef.current;
+      if (!video || !file) return;
+      const resolved = resolveActiveClipAtTime(file.clips, timeMs);
+      setHasFrameAtPlayhead(Boolean(resolved));
+      if (!resolved) return;
+
+      const targetSec = resolved.sourceTimeMs / 1000;
+      if (useCoalescedSeek) {
+        getScheduler().requestSeek(targetSec);
+      } else if (Math.abs(video.currentTime - targetSec) > 0.002) {
+        video.currentTime = targetSec;
+      }
+      video.muted = file.previewMuted || resolved.clip.muted;
+    },
+    [getScheduler],
+  );
 
   const stopPlayback = useCallback(() => {
     const video = videoRef.current;
@@ -148,7 +154,7 @@ export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: bool
       const maxMs = getTimelineDurationMs(file.clips);
       const nextMs = clamp(timeMs, 0, maxMs);
       playbackClock.setPlayheadMs(nextMs);
-      syncVideoElementToTime(nextMs);
+      syncVideoElementToTime(nextMs, !commit);
 
       if (!preservePlayback && isPlayingRef.current) {
         stopPlayback();
@@ -183,7 +189,7 @@ export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: bool
       startMs = 0;
       playbackClock.setPlayheadMs(0);
     }
-    syncVideoElementToTime(startMs);
+    syncVideoElementToTime(startMs, false);
     void video.play().catch(() => {
       setIsPlaying(false);
       playbackClock.setIsPlaying(false);
@@ -192,7 +198,6 @@ export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: bool
     playbackClock.setIsPlaying(true);
   }, [stopPlayback, syncVideoElementToTime, timelineDurationMs]);
 
-  // 60fps rAF playback loop (updates playbackClock without React re-renders)
   useEffect(() => {
     if (!isPlaying || isScrubbing) return;
     let frameId = 0;
@@ -206,6 +211,7 @@ export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: bool
       const resolved = resolveActiveClipAtTime(file.clips, currentClockMs);
 
       if (!resolved) {
+        setHasFrameAtPlayhead(false);
         stopPlayback();
         return;
       }
@@ -235,7 +241,6 @@ export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: bool
     return () => cancelAnimationFrame(frameId);
   }, [isPlaying, isScrubbing, stopPlayback]);
 
-  // Listen to PlayerCommandEvent from Rust hub (for future Console -> Main seek/play)
   useEffect(() => {
     let mounted = true;
     let unlisten: (() => void) | undefined;
@@ -272,6 +277,7 @@ export function useVideoPlayback(activeFile: MediaFile | null, isScrubbing: bool
     videoRef,
     viewport,
     isPlaying,
+    hasFrameAtPlayhead,
     onLoadedMetadata: updateViewport,
     togglePlay,
     seekTo,

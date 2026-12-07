@@ -1,39 +1,39 @@
 import React from 'react';
-import { Square, X } from 'lucide-react';
+import { PlusSquare, X } from 'lucide-react';
 import styles from './Player.module.css';
 
 interface StageActionBarProps {
   hasActiveFile: boolean;
-  hasMarker: boolean;
-  onCreateMarker: () => void;
-  onClearMarker: () => void;
+  markerCount: number;
+  onAddMarker: () => void;
+  onClearMarkers: () => void;
 }
 
 export const StageActionBar: React.FC<StageActionBarProps> = ({
   hasActiveFile,
-  hasMarker,
-  onCreateMarker,
-  onClearMarker,
+  markerCount,
+  onAddMarker,
+  onClearMarkers,
 }) => {
   return (
     <div className={styles.previewTools}>
       <button
         type="button"
         className={styles.previewToolButton}
-        onClick={onCreateMarker}
+        onClick={onAddMarker}
         disabled={!hasActiveFile}
       >
-        <Square size={14} />
-        {hasMarker ? 'Marker' : 'Add Marker'}
+        <PlusSquare size={14} />
+        Marker
       </button>
       <button
         type="button"
         className={styles.previewToolButton}
-        onClick={onClearMarker}
-        disabled={!hasMarker}
+        onClick={onClearMarkers}
+        disabled={markerCount === 0}
       >
         <X size={14} />
-        Clear
+        {markerCount > 0 ? `Clear (${markerCount})` : 'Clear'}
       </button>
     </div>
   );

@@ -40,6 +40,7 @@ export const WorkspaceLayout: React.FC = () => {
     videoRef,
     viewport,
     isPlaying,
+    hasFrameAtPlayhead,
     onLoadedMetadata,
     togglePlay,
     seekTo,
@@ -60,6 +61,7 @@ export const WorkspaceLayout: React.FC = () => {
         <main className={styles.mainStage}>
           <VideoStage
             activeFile={activeFile}
+            hasFrameAtPlayhead={hasFrameAtPlayhead}
             containerRef={containerRef}
             videoRef={videoRef}
             viewport={viewport}

@@ -9,6 +9,7 @@ import styles from './Player.module.css';
 
 interface VideoStageProps {
   activeFile: MediaFile | null;
+  hasFrameAtPlayhead: boolean;
   containerRef: React.RefObject<HTMLDivElement | null>;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   viewport: PreviewViewport;
@@ -17,19 +18,23 @@ interface VideoStageProps {
 
 export const VideoStage: React.FC<VideoStageProps> = ({
   activeFile,
+  hasFrameAtPlayhead,
   containerRef,
   videoRef,
   viewport,
   onLoadedMetadata,
 }) => {
-  const hasActiveVideo = Boolean(activeFile && activeFile.status === 'ready');
+  const hasActiveFile = Boolean(activeFile && activeFile.status === 'ready');
+  const showVideoFrame = hasActiveFile && hasFrameAtPlayhead && (activeFile?.clips.length ?? 0) > 0;
+
   const {
-    markerStyle,
-    hasMarker,
-    handleCreateMarker,
-    handleClearMarker,
-    handleMoveStart,
-    handleResizeStart,
+    positionedMarkers,
+    markerCount,
+    handleAddMarker,
+    handleRemoveMarker,
+    handleClearMarkers,
+    startMove,
+    startResize,
   } = useMarkerDrag(activeFile, viewport);
 
   return (
@@ -37,31 +42,32 @@ export const VideoStage: React.FC<VideoStageProps> = ({
       <div ref={containerRef} className={styles.previewContainer}>
         <video
           ref={videoRef}
-          className={`${styles.previewVideo} ${!hasActiveVideo ? styles.previewVideoHidden : ''}`}
+          className={`${styles.previewVideo} ${!showVideoFrame ? styles.previewVideoHidden : ''}`}
           playsInline
           preload="auto"
           onLoadedMetadata={onLoadedMetadata}
         />
 
-        {!hasActiveVideo && (
+        {!hasActiveFile && (
           <div className={styles.previewPlaceholder}>
             <Film size={32} />
           </div>
         )}
 
-        {hasActiveVideo && viewport.width > 0 && (
+        {hasActiveFile && viewport.width > 0 && (
           <ViewportOverlayHost
-            markerStyle={markerStyle}
-            onMarkerMoveStart={handleMoveStart}
-            onMarkerResizeStart={handleResizeStart}
+            positionedMarkers={positionedMarkers}
+            onMarkerMoveStart={startMove}
+            onMarkerResizeStart={startResize}
+            onMarkerRemove={handleRemoveMarker}
           />
         )}
 
         <StageActionBar
-          hasActiveFile={hasActiveVideo}
-          hasMarker={hasMarker}
-          onCreateMarker={handleCreateMarker}
-          onClearMarker={handleClearMarker}
+          hasActiveFile={hasActiveFile}
+          markerCount={markerCount}
+          onAddMarker={handleAddMarker}
+          onClearMarkers={handleClearMarkers}
         />
       </div>
     </section>

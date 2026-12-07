@@ -155,6 +155,16 @@
   align-items: center;
   justify-content: center;
   color: var(--text-muted);
+  overflow: hidden;
+}
+
+.assetThumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 
 .assetMeta {

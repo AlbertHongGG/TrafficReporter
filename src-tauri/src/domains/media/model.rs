@@ -12,6 +12,16 @@ pub struct MarkerRect {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
+pub struct RoiMarker {
+    pub id: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct TimelineClip {
     pub id: String,
     pub start_ms: u32,
@@ -41,11 +51,13 @@ pub struct MediaFile {
     pub status: MediaStatus,
     pub clips: Vec<TimelineClip>,
     pub selected_clip_ids: Vec<String>,
-    pub marker_rect: Option<MarkerRect>,
+    pub markers: Vec<RoiMarker>,
     pub playhead_ms: u32,
     pub zoom: f64,
     pub preview_muted: bool,
     pub preview_volume: f64,
+    pub can_undo: bool,
+    pub can_redo: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]

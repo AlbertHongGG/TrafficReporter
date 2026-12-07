@@ -4,12 +4,11 @@ import { pxToMs } from './timelineMath';
 
 interface ScrubState {
   pointerId: number;
-  surfaceLeft: number;
+  surfaceEl: HTMLElement;
   preservePlayback: boolean;
 }
 
 interface UseTimelineScrubOptions {
-  scrollRef: React.RefObject<HTMLDivElement | null>;
   zoomRef: React.MutableRefObject<number>;
   hasActiveFile: boolean;
   hasSelectedClips: boolean;
@@ -19,7 +18,6 @@ interface UseTimelineScrubOptions {
 }
 
 export function useTimelineScrub({
-  scrollRef,
   zoomRef,
   hasActiveFile,
   hasSelectedClips,
@@ -34,29 +32,29 @@ export function useTimelineScrub({
   }, [onScrubStateChange, scrub]);
 
   const seekFromClientX = useCallback(
-    (clientX: number, surfaceLeft: number, preservePlayback: boolean, commit: boolean) => {
-      const scroller = scrollRef.current;
-      if (!scroller) return;
-      const localX = Math.max(0, clientX - surfaceLeft + scroller.scrollLeft);
+    (clientX: number, surfaceEl: HTMLElement, preservePlayback: boolean, commit: boolean) => {
+      // `surfaceEl` is already inside the horizontal scroll container, so its
+      // `getBoundingClientRect().left` already includes `-scroller.scrollLeft`.
+      const localX = Math.max(0, clientX - surfaceEl.getBoundingClientRect().left);
       onSeekTo(pxToMs(localX, zoomRef.current), preservePlayback, commit);
     },
-    [onSeekTo, scrollRef, zoomRef],
+    [onSeekTo, zoomRef],
   );
 
   const handleScrubStart = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
-      if (event.button !== 0 || !hasActiveFile || !scrollRef.current) return;
+      if (event.button !== 0 || !hasActiveFile) return;
       event.preventDefault();
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+      const surfaceEl = event.currentTarget;
+      surfaceEl.setPointerCapture?.(event.pointerId);
 
-      const surfaceLeft = event.currentTarget.getBoundingClientRect().left;
       const preservePlayback = playbackClock.getSnapshot().isPlaying;
       if (hasSelectedClips) onClearSelection();
 
-      seekFromClientX(event.clientX, surfaceLeft, preservePlayback, false);
-      setScrub({ pointerId: event.pointerId, surfaceLeft, preservePlayback });
+      seekFromClientX(event.clientX, surfaceEl, preservePlayback, false);
+      setScrub({ pointerId: event.pointerId, surfaceEl, preservePlayback });
     },
-    [hasActiveFile, hasSelectedClips, onClearSelection, scrollRef, seekFromClientX],
+    [hasActiveFile, hasSelectedClips, onClearSelection, seekFromClientX],
   );
 
   useEffect(() => {
@@ -64,11 +62,11 @@ export function useTimelineScrub({
 
     const handleMove = (event: PointerEvent) => {
       if (event.pointerId !== scrub.pointerId) return;
-      seekFromClientX(event.clientX, scrub.surfaceLeft, scrub.preservePlayback, false);
+      seekFromClientX(event.clientX, scrub.surfaceEl, scrub.preservePlayback, false);
     };
     const handleUp = (event: PointerEvent) => {
       if (event.pointerId !== scrub.pointerId) return;
-      seekFromClientX(event.clientX, scrub.surfaceLeft, scrub.preservePlayback, true);
+      seekFromClientX(event.clientX, scrub.surfaceEl, scrub.preservePlayback, true);
       setScrub(null);
     };
     const cancel = () => {

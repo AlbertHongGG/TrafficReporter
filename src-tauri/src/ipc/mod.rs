@@ -18,7 +18,12 @@ pub fn create_builder() -> Builder<tauri::Wry> {
             commands::media_split_clip,
             commands::media_delete_clips,
             commands::media_set_clips_muted,
-            commands::media_set_marker,
+            commands::media_add_marker,
+            commands::media_update_marker,
+            commands::media_remove_marker,
+            commands::media_clear_markers,
+            commands::media_undo,
+            commands::media_redo,
             commands::media_update_viewport_prefs,
         ])
         .events(collect_events![

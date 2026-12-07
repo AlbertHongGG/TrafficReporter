@@ -54,10 +54,74 @@
 .previewMarker {
   position: absolute;
   border: 2px solid var(--accent-danger);
-  background: rgba(239, 68, 68, 0.08);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.28);
+  background: transparent;
   pointer-events: auto;
   cursor: move;
+  transition: background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.previewMarker:hover,
+.previewMarkerDragging {
+  background: rgba(239, 68, 68, 0.08);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+.previewMarkerSelected {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.markerBadge,
+.markerDeleteBtn,
+.previewMarkerResize {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.previewMarker:hover .markerBadge,
+.previewMarker:hover .markerDeleteBtn,
+.previewMarker:hover .previewMarkerResize,
+.previewMarkerDragging .markerBadge,
+.previewMarkerDragging .markerDeleteBtn,
+.previewMarkerDragging .previewMarkerResize {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.markerBadge {
+  position: absolute;
+  top: -20px;
+  left: -2px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: rgba(12, 12, 14, 0.92);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  color: #fca5a5;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.markerDeleteBtn {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--accent-danger);
+  border: 1px solid rgba(0, 0, 0, 0.85);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.markerDeleteBtn:hover {
+  background: #dc2626;
 }
 
 .previewMarkerResize {
@@ -67,7 +131,7 @@
   width: 12px;
   height: 12px;
   border-radius: 999px;
-  border: 1px solid rgba(0, 0, 0, 0.8);
+  border: 1px solid rgba(0, 0, 0, 0.85);
   background: var(--accent-danger);
   cursor: nwse-resize;
 }
@@ -80,13 +144,16 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  opacity: 0.72;
-  transition: opacity 0.2s ease;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
 }
 
 .previewContainer:hover .previewTools,
+.previewContainer:focus-within .previewTools,
 .previewTools:focus-within {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .previewToolButton {

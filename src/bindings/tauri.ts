@@ -17,12 +17,17 @@ export const commands = {
 	mediaSplitClip: (fileId: string, clipId: string, playheadMs: number) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_split_clip", { fileId, clipId, playheadMs })),
 	mediaDeleteClips: (fileId: string, clipIds: string[]) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_delete_clips", { fileId, clipIds })),
 	mediaSetClipsMuted: (fileId: string, clipIds: string[], muted: boolean) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_set_clips_muted", { fileId, clipIds, muted })),
-	mediaSetMarker: (fileId: string, marker: {
+	mediaAddMarker: (fileId: string, rect: {
 	x: number | null,
 	y: number | null,
 	width: number | null,
 	height: number | null,
-} | null) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_set_marker", { fileId, marker })),
+} | null) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_add_marker", { fileId, rect })),
+	mediaUpdateMarker: (fileId: string, markerId: string, rect: MarkerRect) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_update_marker", { fileId, markerId, rect })),
+	mediaRemoveMarker: (fileId: string, markerId: string) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_remove_marker", { fileId, markerId })),
+	mediaClearMarkers: (fileId: string) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_clear_markers", { fileId })),
+	mediaUndo: (fileId: string) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_undo", { fileId })),
+	mediaRedo: (fileId: string) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_redo", { fileId })),
 	mediaUpdateViewportPrefs: (fileId: string, playheadMs: number | null, zoom: number | null, previewMuted: boolean | null, previewVolume: number | null) => typedError<null, AppError>(__TAURI_INVOKE("media_update_viewport_prefs", { fileId, playheadMs, zoom, previewMuted, previewVolume })),
 };
 
@@ -54,11 +59,13 @@ export type MediaFile = {
 	status: MediaStatus,
 	clips: TimelineClip[],
 	selectedClipIds: string[],
-	markerRect: MarkerRect | null,
+	markers: RoiMarker[],
 	playheadMs: number,
 	zoom: number | null,
 	previewMuted: boolean,
 	previewVolume: number | null,
+	canUndo: boolean,
+	canRedo: boolean,
 };
 
 export type MediaStateChangedEvent = MediaWorkspaceSnapshot;
@@ -72,6 +79,14 @@ export type MediaWorkspaceSnapshot = {
 };
 
 export type PlayerCommandEvent = { type: "seekTo"; fileId: string; timeMs: number } | { type: "setPlaying"; fileId: string; playing: boolean };
+
+export type RoiMarker = {
+	id: string,
+	x: number | null,
+	y: number | null,
+	width: number | null,
+	height: number | null,
+};
 
 export type TimelineClip = {
 	id: string,
