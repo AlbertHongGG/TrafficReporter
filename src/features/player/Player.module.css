@@ -53,6 +53,42 @@
   isolation: isolate;
 }
 
+.lprTargetBox {
+  position: absolute;
+  border: 1.5px dashed rgba(212, 175, 55, 0.72);
+  background: rgba(212, 175, 55, 0.04);
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 0;
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.lprTargetBox:hover {
+  border-color: var(--accent-primary);
+  background: rgba(212, 175, 55, 0.1);
+}
+
+.lprTargetBoxSelected {
+  border: 2px solid var(--accent-primary);
+  background: rgba(212, 175, 55, 0.12);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65), 0 0 12px rgba(212, 175, 55, 0.28);
+}
+
+.lprTargetTag {
+  position: absolute;
+  top: -20px;
+  left: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(12, 13, 17, 0.86);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: var(--accent-primary);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .previewMarker {
   position: absolute;
   border: 1.5px solid var(--accent-danger);

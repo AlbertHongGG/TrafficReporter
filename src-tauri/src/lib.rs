@@ -45,6 +45,12 @@ pub fn run() {
             builder.mount_events(app);
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running TrafficReporter");
+        .build(tauri::generate_context!())
+        .expect("error while building TrafficReporter")
+        .run(|app_handle, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                let state = app_handle.state::<AppState>();
+                state.lpr_worker.shutdown();
+            }
+        });
 }

@@ -1,6 +1,8 @@
 import React from 'react';
 import type { RoiMarker } from '../../bindings/tauri';
+import { LprPreviewOverlayLayer } from '../lpr/LprPreviewOverlayLayer';
 import { RoiMarkerBox } from './RoiMarkerBox';
+import type { PreviewViewport } from './useVideoPlayback';
 import styles from './Player.module.css';
 
 export interface PositionedMarker {
@@ -12,6 +14,8 @@ export interface PositionedMarker {
 }
 
 interface ViewportOverlayHostProps {
+  fileId: string;
+  viewport: PreviewViewport;
   positionedMarkers: PositionedMarker[];
   onMarkerMoveStart: (event: React.PointerEvent<HTMLDivElement>, marker: RoiMarker) => void;
   onMarkerResizeStart: (event: React.PointerEvent<HTMLButtonElement>, marker: RoiMarker) => void;
@@ -19,6 +23,8 @@ interface ViewportOverlayHostProps {
 }
 
 export const ViewportOverlayHost: React.FC<ViewportOverlayHostProps> = ({
+  fileId,
+  viewport,
   positionedMarkers,
   onMarkerMoveStart,
   onMarkerResizeStart,
@@ -26,7 +32,7 @@ export const ViewportOverlayHost: React.FC<ViewportOverlayHostProps> = ({
 }) => {
   return (
     <div className={styles.previewOverlayLayer}>
-      {/* Future LPR tracking overlay boxes will mount inside this layer */}
+      <LprPreviewOverlayLayer fileId={fileId} viewport={viewport} />
       {positionedMarkers.map(({ marker, index, selected, dragging, style }) => (
         <RoiMarkerBox
           key={marker.id}

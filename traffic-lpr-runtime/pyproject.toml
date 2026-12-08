@@ -1,0 +1,25 @@
+[project]
+name = "traffic-lpr-runtime"
+version = "0.2.0"
+description = "Clean, focused local LPR engine for TrafficReporter"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "fast-alpr[onnx-gpu]>=0.4.0",
+    "numpy>=2.2.0",
+    "opencv-python>=4.10.0",
+    "ultralytics>=8.4.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+
+[project.scripts]
+traffic-lpr-runtime = "traffic_lpr_runtime.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["traffic_lpr_runtime*"]

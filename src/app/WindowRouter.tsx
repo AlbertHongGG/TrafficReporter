@@ -2,10 +2,11 @@ import React, { useEffect } from 'react';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { ExportConsoleWindow } from '../features/export/ExportConsoleWindow';
 import { type ExportMode, useExportStore } from '../features/export/useExportStore';
+import { PlateConsoleWindow } from '../features/lpr/PlateConsoleWindow';
 import { TitleBar } from '../features/window/TitleBar';
 import { WorkspaceLayout } from '../features/workspace/WorkspaceLayout';
 
-type WindowKind = 'main' | 'export';
+type WindowKind = 'main' | 'export' | 'plate';
 
 const EXPORT_MODE_OPTIONS = [
   { value: 'video', label: 'Video' },
@@ -14,7 +15,9 @@ const EXPORT_MODE_OPTIONS = [
 
 function resolveWindowKind(): WindowKind {
   const param = new URLSearchParams(window.location.search).get('window');
-  return param === 'export' ? 'export' : 'main';
+  if (param === 'export') return 'export';
+  if (param === 'plate') return 'plate';
+  return 'main';
 }
 
 const ExportHeaderSwitcher: React.FC = () => {
@@ -38,8 +41,18 @@ export const WindowRouter: React.FC = () => {
   const kind = resolveWindowKind();
 
   useEffect(() => {
-    document.title = kind === 'export' ? 'Export' : 'TrafficReporter';
+    if (kind === 'export') {
+      document.title = 'Export';
+    } else if (kind === 'plate') {
+      document.title = 'Plate Recognition';
+    } else {
+      document.title = 'TrafficReporter';
+    }
   }, [kind]);
+
+  if (kind === 'plate') {
+    return <PlateConsoleWindow />;
+  }
 
   if (kind === 'export') {
     return (

@@ -4,7 +4,8 @@
   "description": "Main and console window frameless controls and file dialog permissions",
   "windows": [
     "main",
-    "export"
+    "export",
+    "plate"
   ],
   "permissions": [
     "core:default",

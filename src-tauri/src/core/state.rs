@@ -2,6 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use crate::core::error::{AppError, AppResult};
+use crate::domains::lpr::service::LprStore;
+use crate::domains::lpr::worker::LprWorkerManager;
 use crate::domains::media::service::MediaStore;
 
 #[derive(Default)]
@@ -60,6 +62,9 @@ impl ExportTaskControl {
 #[derive(Default)]
 pub struct AppState {
     media: RwLock<MediaStore>,
+    lpr: RwLock<LprStore>,
+    lpr_active: AtomicBool,
+    pub lpr_worker: LprWorkerManager,
     pub export_control: ExportTaskControl,
     pub window_open_lock: tokio::sync::Mutex<()>,
 }
@@ -79,5 +84,34 @@ impl AppState {
         self.media
             .write()
             .map_err(|_| AppError::Internal("Media state lock poisoned".to_string()))
+    }
+
+    pub fn read_lpr(&self) -> AppResult<RwLockReadGuard<'_, LprStore>> {
+        self.lpr
+            .read()
+            .map_err(|_| AppError::Internal("LPR state lock poisoned".to_string()))
+    }
+
+    pub fn write_lpr(&self) -> AppResult<RwLockWriteGuard<'_, LprStore>> {
+        self.lpr
+            .write()
+            .map_err(|_| AppError::Internal("LPR state lock poisoned".to_string()))
+    }
+
+    pub fn try_begin_lpr(&self) -> AppResult<()> {
+        if self
+            .lpr_active
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return Err(AppError::InvalidOperation(
+                "An LPR task is already running".to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    pub fn finish_lpr(&self) {
+        self.lpr_active.store(false, Ordering::SeqCst);
     }
 }

@@ -9,6 +9,8 @@ export default defineConfig([
   globalIgnores([
     'dist',
     'Reference/**',
+    'traffic-lpr-runtime/**',
+    '**/.venv/**',
     'src-tauri/target',
     'src-tauri/gen',
     'src/bindings/tauri.ts',

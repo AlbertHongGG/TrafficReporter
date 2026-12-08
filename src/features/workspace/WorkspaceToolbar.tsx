@@ -9,8 +9,8 @@ import styles from './Workspace.module.css';
 export const WorkspaceToolbar: React.FC = () => {
   const isImporting = useMediaStore((s) => s.isImporting);
 
-  const handleOpenExport = async () => {
-    const res = await commands.windowOpenConsole('export');
+  const handleOpenConsole = async (kind: 'export' | 'plate') => {
+    const res = await commands.windowOpenConsole(kind);
     if (res.status === 'error') {
       notify.error(res.error.message);
     }
@@ -26,7 +26,7 @@ export const WorkspaceToolbar: React.FC = () => {
         <button
           type="button"
           className={styles.toolbarButton}
-          onClick={() => void handleOpenExport()}
+          onClick={() => void handleOpenConsole('export')}
         >
           <FileOutput size={14} />
           Export
@@ -34,7 +34,7 @@ export const WorkspaceToolbar: React.FC = () => {
         <button
           type="button"
           className={styles.toolbarButton}
-          onClick={() => notifyPlaceholder('Plate (LPR Console)')}
+          onClick={() => void handleOpenConsole('plate')}
         >
           <Target size={14} />
           Plate

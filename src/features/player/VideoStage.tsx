@@ -54,8 +54,10 @@ export const VideoStage: React.FC<VideoStageProps> = ({
           </div>
         )}
 
-        {hasActiveFile && viewport.width > 0 && (
+        {hasActiveFile && activeFile && viewport.width > 0 && (
           <ViewportOverlayHost
+            fileId={activeFile.id}
+            viewport={viewport}
             positionedMarkers={positionedMarkers}
             onMarkerMoveStart={startMove}
             onMarkerResizeStart={startResize}

@@ -64,6 +64,9 @@ pub fn media_remove_file(
     file_id: String,
 ) -> AppResult<MediaWorkspaceSnapshot> {
     let snapshot = state.write_media()?.remove_file(&file_id)?;
+    if let Ok(mut lpr) = state.write_lpr() {
+        lpr.remove_file(&file_id);
+    }
     emit_snapshot(&app, &snapshot)?;
     Ok(snapshot)
 }

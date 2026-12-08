@@ -33,11 +33,23 @@ export const commands = {
 	exportFrame: (request: FrameExportRequest) => typedError<ExportResult, AppError>(__TAURI_INVOKE("export_frame", { request })),
 	exportVideo: (request: VideoExportRequest) => typedError<ExportResult, AppError>(__TAURI_INVOKE("export_video", { request })),
 	exportCancel: () => __TAURI_INVOKE<void>("export_cancel"),
+	lprGetSnapshot: (fileId: string | null) => typedError<LprSessionSnapshot, AppError>(__TAURI_INVOKE("lpr_get_snapshot", { fileId })),
+	lprCheckEngine: () => typedError<LprEngineStatus, AppError>(__TAURI_INVOKE("lpr_check_engine")),
+	lprScanTargets: (fileId: string, timestampMs: number) => typedError<LprSessionSnapshot, AppError>(__TAURI_INVOKE("lpr_scan_targets", { fileId, timestampMs })),
+	lprSelectTarget: (fileId: string, targetId: string | null) => typedError<LprSessionSnapshot, AppError>(__TAURI_INVOKE("lpr_select_target", { fileId, targetId })),
+	lprAnalyzeFrame: (fileId: string, timestampMs: number, profile: LprProfile) => typedError<LprSessionSnapshot, AppError>(__TAURI_INVOKE("lpr_analyze_frame", { fileId, timestampMs, profile })),
+	lprAnalyzeInterval: (fileId: string, startMs: number, endMs: number, profile: LprProfile) => typedError<LprSessionSnapshot, AppError>(__TAURI_INVOKE("lpr_analyze_interval", { fileId, startMs, endMs, profile })),
+	lprSelectCandidate: (fileId: string, plate: string) => typedError<LprSessionSnapshot, AppError>(__TAURI_INVOKE("lpr_select_candidate", { fileId, plate })),
+	lprCancelTask: () => typedError<null, AppError>(__TAURI_INVOKE("lpr_cancel_task")),
+	lprResetSession: (fileId: string) => typedError<LprSessionSnapshot, AppError>(__TAURI_INVOKE("lpr_reset_session", { fileId })),
+	lprSeekMainPlayer: (fileId: string, timeMs: number) => typedError<null, AppError>(__TAURI_INVOKE("lpr_seek_main_player", { fileId, timeMs })),
 };
 
 /** Events */
 export const events = {
 	exportProgressEvent: makeEvent<ExportProgressEvent>("export-progress-event"),
+	lprProgressEvent: makeEvent<LprProgressEvent>("lpr-progress-event"),
+	lprStateChangedEvent: makeEvent<LprStateChangedEvent>("lpr-state-changed-event"),
 	mediaStateChangedEvent: makeEvent<MediaStateChangedEvent>("media-state-changed-event"),
 	playerCommandEvent: makeEvent<PlayerCommandEvent>("player-command-event"),
 	playheadSyncedEvent: makeEvent<PlayheadSyncedEvent>("playhead-synced-event"),
@@ -48,7 +60,7 @@ export type AppError = { kind: "mediaProbe"; message: string } | { kind: "invali
 
 export type CompressionPreset = "high" | "balanced" | "compact";
 
-export type ConsoleWindowKind = "export";
+export type ConsoleWindowKind = "export" | "plate";
 
 export type ExportProgressEvent = ExportProgressPayload;
 
@@ -72,6 +84,73 @@ export type FrameExportRequest = {
 };
 
 export type ImageFormat = "jpg" | "webp" | "png";
+
+export type LprCandidate = {
+	plate: string,
+	confidence: number,
+	supportCount: number,
+};
+
+export type LprEngineStatus = {
+	ready: boolean,
+	device: string,
+	gpuAvailable: boolean,
+	pythonVersion: string,
+	message: string,
+};
+
+export type LprEvidenceItem = {
+	id: string,
+	plate: string,
+	confidence: number,
+	timestampMs: number,
+	imagePath: string,
+};
+
+export type LprNormalizedBox = {
+	x: number | null,
+	y: number | null,
+	width: number | null,
+	height: number | null,
+};
+
+export type LprProfile = "fast" | "balanced" | "precision";
+
+export type LprProgressEvent = LprProgressPayload;
+
+export type LprProgressPayload = {
+	active: boolean,
+	stage: string,
+	progress: number,
+	message: string,
+};
+
+export type LprSessionSnapshot = {
+	fileId: string | null,
+	selectedTargetId: string | null,
+	selectedPlate: string | null,
+	confidence: number,
+	targets: LprTarget[],
+	candidates: LprCandidate[],
+	evidence: LprEvidenceItem[],
+};
+
+export type LprStateChangedEvent = LprSessionSnapshot;
+
+export type LprTarget = {
+	id: string,
+	label: string,
+	confidence: number,
+	timestampMs: number,
+	box: LprNormalizedBox,
+	thumbnailPath: string | null,
+	track?: LprTrackBox[],
+};
+
+export type LprTrackBox = {
+	timestampMs: number,
+	box: LprNormalizedBox,
+};
 
 export type MarkerRect = {
 	x: number | null,

@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri_specta::Event;
 
+use crate::domains::lpr::model::LprSessionSnapshot;
 use crate::domains::media::model::MediaWorkspaceSnapshot;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
@@ -40,3 +41,18 @@ pub struct ExportProgressPayload {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 pub struct ExportProgressEvent(pub ExportProgressPayload);
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+pub struct LprStateChangedEvent(pub LprSessionSnapshot);
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LprProgressPayload {
+    pub active: bool,
+    pub stage: String,
+    pub progress: u32,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+pub struct LprProgressEvent(pub LprProgressPayload);
