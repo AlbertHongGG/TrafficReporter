@@ -1,4 +1,4 @@
-"""Lazy-loaded YOLO26s vehicle detector and lightweight anchor tracker."""
+"""Lazy-loaded YOLO26s single-frame vehicle detector."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ VEHICLE_CLASS_LABELS: dict[int, str] = {
 
 
 class YoloVehicleDetector:
-    """Detects vehicles using YOLO26s with lazy model initialization."""
+    """Detects vehicles in a single frame using lazy-loaded YOLO26s."""
 
     def __init__(self, model_path: Path | None = None) -> None:
         self._model_path = model_path or default_yolo_model_path()
@@ -87,25 +87,3 @@ class YoloVehicleDetector:
             )
             for idx, (_, norm_box, label, conf_pct) in enumerate(ranked[:12], start=1)
         ]
-
-    def track_step(self, frame: object, timestamp_ms: int, anchor: Box) -> Box | None:
-        candidates = self.detect(frame, timestamp_ms, conf_threshold=0.24)
-        if not candidates:
-            return None
-
-        ax, ay = anchor.center
-        best_score = -1.0
-        best_box: Box | None = None
-
-        for cand in candidates:
-            iou = anchor.iou(cand.box)
-            cx, cy = cand.box.center
-            dist = ((cx - ax) ** 2 + (cy - ay) ** 2) ** 0.5
-            if iou < 0.08 and dist > 0.22:
-                continue
-            score = iou * 2.0 + max(0.0, 1.0 - dist * 3.0) * 0.5
-            if score > best_score:
-                best_score = score
-                best_box = cand.box
-
-        return best_box

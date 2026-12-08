@@ -7,6 +7,7 @@ import json
 import sys
 
 from .application.service import LprService
+from .infrastructure.anchor_tracker import AnchorTargetTracker
 from .infrastructure.artifact_store import DiskArtifactStore
 from .infrastructure.fast_alpr_recognizer import FastAlprRecognizer
 from .infrastructure.runtime_env import (
@@ -22,9 +23,11 @@ from .transport.stdio_server import StdioServer
 
 
 def build_service() -> LprService:
+    detector = YoloVehicleDetector()
     return LprService(
         frames=OpenCvFrameSourceFactory(),
-        detector=YoloVehicleDetector(),
+        detector=detector,
+        tracker=AnchorTargetTracker(detector),
         recognizer=FastAlprRecognizer(providers=resolve_onnx_providers()),
         artifacts=DiskArtifactStore(),
         env_probe=SystemEnvironmentProbe(),

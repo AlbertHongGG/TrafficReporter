@@ -1,4 +1,5 @@
 import React from 'react';
+import { X } from 'lucide-react';
 import { notify } from '../notifications/useNotificationStore';
 import { useLprStore } from './useLprStore';
 import styles from './PlateConsole.module.css';
@@ -36,25 +37,28 @@ export const PlateHeroCard: React.FC = () => {
       </div>
 
       {progress.active && (
-        <div className={styles.progressWrap}>
-          <div className={styles.progressMeta}>
-            <span>{progress.message || 'Processing...'}</span>
+        <>
+          <div className={styles.heroStatusRow}>
+            <span className={styles.heroStatusText}>{progress.message || 'Processing...'}</span>
             <button
               type="button"
-              className={styles.cancelLink}
+              className={styles.cancelPill}
               onClick={() => void cancelTask()}
             >
+              <X size={11} />
               Cancel
             </button>
           </div>
-          <div className={styles.progressTrack}>
-            <div className={styles.progressFill} style={{ width: `${progress.progress}%` }} />
+          <div className={styles.heroProgressRail}>
+            <div className={styles.heroProgressFill} style={{ width: `${progress.progress}%` }} />
           </div>
-        </div>
+        </>
       )}
 
       {!progress.active && engineStatus && !engineStatus.ready && (
-        <p className={styles.offlineNotice}>{engineStatus.message}</p>
+        <div className={styles.heroStatusRow}>
+          <span className={styles.offlineNotice}>{engineStatus.message}</span>
+        </div>
       )}
     </section>
   );

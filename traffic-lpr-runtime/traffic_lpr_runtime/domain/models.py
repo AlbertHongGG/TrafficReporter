@@ -6,6 +6,20 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 AnalysisProfile = Literal["fast", "balanced", "precision"]
+VehicleCategory = Literal["car", "motorcycle", "commercial", "unknown"]
+
+
+def infer_vehicle_category(label: str | None) -> VehicleCategory:
+    if not label:
+        return "unknown"
+    lowered = label.lower()
+    if "motorcycle" in lowered or "scooter" in lowered:
+        return "motorcycle"
+    if "bus" in lowered or "truck" in lowered:
+        return "commercial"
+    if "car" in lowered:
+        return "car"
+    return "unknown"
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +84,7 @@ class PlateObservation:
     char_confidences: tuple[float, ...]
     sharpness: float
     timestamp_ms: int
-    plate_crop: object | None = None  # Opaque image handle for artifact persistence
+    plate_crop: object | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,7 +109,7 @@ class AnalysisResult:
     confidence: int  # 0..100
     candidates: list[Candidate]
     evidence: list[Evidence]
-    targets: list[Target]
+    updated_track: list[TrackPoint] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)

@@ -9,6 +9,7 @@ from ..domain.contracts import (
     EnvironmentProbe,
     FrameSourceFactory,
     PlateRecognizer,
+    TargetTracker,
     VehicleDetector,
 )
 from ..domain.fusion import fuse_observations
@@ -21,6 +22,7 @@ from ..domain.models import (
     RuntimeStatus,
     Target,
     TrackPoint,
+    VehicleCategory,
 )
 from ..domain.plate_rules import normalize_plate
 from .config import resolve_profile_settings
@@ -28,18 +30,20 @@ from .context import ExecutionContext
 
 
 class LprService:
-    """Orchestrates scanning, single-frame recognition, and Top-K interval fusion."""
+    """Orchestrates scanning, single-frame recognition, and bidirectional interval fusion."""
 
     def __init__(
         self,
         frames: FrameSourceFactory,
         detector: VehicleDetector,
+        tracker: TargetTracker,
         recognizer: PlateRecognizer,
         artifacts: ArtifactStore,
         env_probe: EnvironmentProbe,
     ) -> None:
         self._frames = frames
         self._detector = detector
+        self._tracker = tracker
         self._recognizer = recognizer
         self._artifacts = artifacts
         self._env_probe = env_probe
@@ -78,6 +82,7 @@ class LprService:
         timestamp_ms: int,
         roi_box: Box | None,
         profile: AnalysisProfile = "balanced",
+        vehicle_category: VehicleCategory = "unknown",
         ctx: ExecutionContext | None = None,
     ) -> AnalysisResult:
         context = ctx or ExecutionContext()
@@ -99,8 +104,8 @@ class LprService:
         )
         context.check_cancelled()
 
-        candidates = fuse_observations(observations)
-        evidence = self._build_evidence(video_path, observations, max_items=4)
+        candidates = fuse_observations(observations, vehicle_category=vehicle_category)
+        evidence = self._build_evidence(video_path, observations, vehicle_category, max_items=4)
         best_plate = candidates[0].plate if candidates else None
         best_conf = candidates[0].confidence if candidates else 0
 
@@ -110,7 +115,7 @@ class LprService:
             confidence=best_conf,
             candidates=candidates,
             evidence=evidence,
-            targets=[],
+            updated_track=[],
         )
 
     def analyze_interval(
@@ -119,39 +124,55 @@ class LprService:
         start_ms: int,
         end_ms: int,
         anchor_box: Box | None,
+        anchor_timestamp_ms: int | None = None,
         profile: AnalysisProfile = "balanced",
+        vehicle_category: VehicleCategory = "unknown",
         ctx: ExecutionContext | None = None,
     ) -> AnalysisResult:
         context = ctx or ExecutionContext()
         settings = resolve_profile_settings(profile)
-        current_box = (anchor_box or Box(0.0, 0.0, 1.0, 1.0)).clamped()
         has_anchor = anchor_box is not None and anchor_box.area < 0.95
+        effective_anchor = (anchor_box or Box(0.0, 0.0, 1.0, 1.0)).clamped()
+        effective_anchor_ts = anchor_timestamp_ms if anchor_timestamp_ms is not None else start_ms
 
         context.report("sample", 10, "Sampling interval frames...")
         context.check_cancelled()
 
         patches: list[tuple[float, int, object]] = []
-        track_points: list[TrackPoint] = []
+        updated_track: list[TrackPoint] = []
 
         with self._frames.open(video_path) as session:
             timestamps = session.sample_timestamps(start_ms, end_ms, settings.sample_frames)
-            total = max(1, len(timestamps))
+            # Ensure anchor timestamp is included when it falls inside [start_ms, end_ms]
+            if has_anchor and start_ms <= effective_anchor_ts <= end_ms:
+                if all(abs(t - effective_anchor_ts) > 25 for t in timestamps):
+                    timestamps.append(effective_anchor_ts)
+                    timestamps.sort()
 
-            for idx, ts in enumerate(timestamps):
-                context.check_cancelled()
-                frame = session.read_frame(ts)
+            if has_anchor:
+                def on_tracked_frame(ts: int, box: Box, frame: object, done: int, total: int) -> None:
+                    patch, sharpness = session.crop_and_score(frame, box, pad_ratio=0.05)
+                    patches.append((sharpness, ts, patch))
+                    pct = 10 + int(round(done / float(max(1, total)) * 35.0))
+                    context.report("sample", pct, f"Tracking & scoring ({done}/{total})")
 
-                if has_anchor:
-                    matched = self._detector.track_step(frame, ts, current_box)
-                    if matched is not None:
-                        current_box = matched
-                    track_points.append(TrackPoint(timestamp_ms=ts, box=current_box))
-
-                patch, sharpness = session.crop_and_score(frame, current_box, pad_ratio=0.05)
-                patches.append((sharpness, ts, patch))
-
-                pct = 10 + int(round((idx + 1) / float(total) * 35.0))
-                context.report("sample", pct, f"Scoring clarity ({idx + 1}/{total})")
+                updated_track = self._tracker.track_bidirectional(
+                    session=session,
+                    timestamps=timestamps,
+                    anchor_box=effective_anchor,
+                    anchor_timestamp_ms=effective_anchor_ts,
+                    check_cancelled=context.check_cancelled,
+                    on_frame=on_tracked_frame,
+                )
+            else:
+                total = max(1, len(timestamps))
+                for idx, ts in enumerate(timestamps):
+                    context.check_cancelled()
+                    frame = session.read_frame(ts)
+                    patch, sharpness = session.crop_and_score(frame, effective_anchor, pad_ratio=0.05)
+                    patches.append((sharpness, ts, patch))
+                    pct = 10 + int(round((idx + 1) / float(total) * 35.0))
+                    context.report("sample", pct, f"Scoring clarity ({idx + 1}/{total})")
 
         # Keep only Top-K sharpest frames to avoid motion-blur pollution & speed up OCR
         patches.sort(key=lambda item: item[0], reverse=True)
@@ -167,23 +188,10 @@ class LprService:
             pct = 45 + int(round((idx + 1) / float(top_total) * 45.0))
             context.report("ocr", pct, f"Reading sharpest frames ({idx + 1}/{top_total})")
 
-        candidates = fuse_observations(observations)
-        evidence = self._build_evidence(video_path, observations, max_items=6)
+        candidates = fuse_observations(observations, vehicle_category=vehicle_category)
+        evidence = self._build_evidence(video_path, observations, vehicle_category, max_items=6)
         best_plate = candidates[0].plate if candidates else None
         best_conf = candidates[0].confidence if candidates else 0
-
-        targets: list[Target] = []
-        if has_anchor and track_points:
-            targets.append(
-                Target(
-                    id="tracked-1",
-                    label="#1 Tracked",
-                    confidence=best_conf if best_conf > 0 else 80,
-                    timestamp_ms=track_points[0].timestamp_ms,
-                    box=track_points[0].box,
-                    track=track_points,
-                )
-            )
 
         context.report("done", 100, "Range analysis complete")
         return AnalysisResult(
@@ -191,13 +199,14 @@ class LprService:
             confidence=best_conf,
             candidates=candidates,
             evidence=evidence,
-            targets=targets,
+            updated_track=updated_track,
         )
 
     def _build_evidence(
         self,
         video_path: str,
         observations: Sequence[PlateObservation],
+        vehicle_category: VehicleCategory,
         max_items: int,
     ) -> list[Evidence]:
         if not observations:
@@ -213,12 +222,13 @@ class LprService:
         for idx, obs in enumerate(ranked):
             if obs.plate_crop is None:
                 continue
+            # Strictly keep at most 1 evidence image per 150ms bucket
             bucket = obs.timestamp_ms // 150
-            if bucket in seen_buckets and len(items) >= 2:
+            if bucket in seen_buckets:
                 continue
             seen_buckets.add(bucket)
 
-            plate_fmt, _ = normalize_plate(obs.raw_text)
+            plate_fmt, _, _ = normalize_plate(obs.raw_text, vehicle_category)
             key = f"{video_path}:{obs.timestamp_ms}:{plate_fmt}:{idx}"
             image_path = self._artifacts.save_plate_evidence(obs.plate_crop, key)
             if not image_path:

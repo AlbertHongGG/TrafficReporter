@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::domains::lpr::model::{LprCandidate, LprEvidenceItem, LprTarget};
+use crate::domains::lpr::model::{LprCandidate, LprEvidenceItem, LprTarget, LprTrackBox};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -62,5 +62,5 @@ pub struct WorkerAnalysisResponse {
     #[serde(default)]
     pub evidence: Vec<LprEvidenceItem>,
     #[serde(default)]
-    pub targets: Vec<LprTarget>,
+    pub updated_track: Vec<LprTrackBox>,
 }

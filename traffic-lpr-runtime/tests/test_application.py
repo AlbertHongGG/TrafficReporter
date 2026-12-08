@@ -1,4 +1,4 @@
-"""Application layer orchestration tests using clean protocol mocks."""
+"""Application and tracker orchestration tests using clean protocol mocks."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import pytest
 from traffic_lpr_runtime.application.context import CancelledError, ExecutionContext
 from traffic_lpr_runtime.application.service import LprService
 from traffic_lpr_runtime.domain.models import Box, PlateObservation, RuntimeStatus, Target
+from traffic_lpr_runtime.infrastructure.anchor_tracker import AnchorTargetTracker, match_adjacent_target
 
 
 class _FakeSession:
@@ -40,11 +41,11 @@ class _FakeFrames:
 
 
 class _FakeDetector:
-    def detect(self, frame: object, timestamp_ms: int, conf_threshold: float = 0.28) -> list[Target]:
-        return []
+    def __init__(self, per_ts_targets: dict[int, list[Target]] | None = None) -> None:
+        self._per_ts = per_ts_targets or {}
 
-    def track_step(self, frame: object, timestamp_ms: int, anchor: Box) -> Box | None:
-        return anchor
+    def detect(self, frame: object, timestamp_ms: int, conf_threshold: float = 0.28) -> list[Target]:
+        return self._per_ts.get(timestamp_ms, [])
 
 
 class _FakeRecognizer:
@@ -54,14 +55,9 @@ class _FakeRecognizer:
     def recognize(self, roi_image: object, timestamp_ms: int, try_enhanced: bool = True) -> list[PlateObservation]:
         self.called_timestamps.append(timestamp_ms)
         return [
-            PlateObservation(
-                raw_text="AMK0522",
-                confidence=0.95,
-                char_confidences=(0.95,) * 7,
-                sharpness=100.0,
-                timestamp_ms=timestamp_ms,
-                plate_crop=roi_image,
-            )
+            PlateObservation("AMK0522", 0.95, (0.95,) * 7, 100.0, timestamp_ms, roi_image),
+            # Duplicate same-bucket lower-conf read should be deduplicated out of evidence
+            PlateObservation("AMK0522", 0.85, (0.85,) * 7, 90.0, timestamp_ms, roi_image),
         ]
 
 
@@ -78,13 +74,14 @@ class _FakeProbe:
         return RuntimeStatus(True, "cpu", False, True, "3.12", "Ready")
 
 
-def test_analyze_interval_filters_to_top_k_sharpest_frames() -> None:
-    # fast profile samples 8 frames, picks Top-4 sharpest
+def test_analyze_interval_filters_to_top_k_sharpest_frames_and_dedups_evidence() -> None:
     sharp_map = {1000 + i * 142: float(i * 10) for i in range(8)}
+    detector = _FakeDetector()
     recognizer = _FakeRecognizer()
     service = LprService(
         frames=_FakeFrames(sharp_map),
-        detector=_FakeDetector(),
+        detector=detector,
+        tracker=AnchorTargetTracker(detector),
         recognizer=recognizer,
         artifacts=_FakeArtifacts(),
         env_probe=_FakeProbe(),
@@ -93,14 +90,54 @@ def test_analyze_interval_filters_to_top_k_sharpest_frames() -> None:
     result = service.analyze_interval("demo.mp4", 1000, 2000, None, profile="fast")
     assert len(recognizer.called_timestamps) == 4
     assert result.best_plate == "AMK-0522"
-    assert len(result.evidence) > 0
+    # Strictly 1 evidence image per timestamp bucket
+    assert len(result.evidence) == 4
+
+
+def test_match_adjacent_target_rejects_huge_neighbor_car() -> None:
+    small_car = Box(0.50, 0.45, 0.14, 0.18)
+    huge_white_car = Target("t1", "#1 Car", 95, 500, Box(0.55, 0.35, 0.42, 0.52))
+    actual_car3 = Target("t3", "#3 Car", 91, 500, Box(0.49, 0.44, 0.15, 0.19))
+
+    assert match_adjacent_target([huge_white_car], small_car) is None
+    assert match_adjacent_target([huge_white_car, actual_car3], small_car) == actual_car3.box
+
+
+def test_bidirectional_tracking_anchors_from_middle_timestamp() -> None:
+    car3_t700 = Box(0.50, 0.45, 0.14, 0.18)
+    car3_t400 = Box(0.52, 0.45, 0.14, 0.18)
+    car3_t1000 = Box(0.48, 0.45, 0.14, 0.18)
+    huge_car1_t400 = Target("t1", "#1 Car", 95, 400, Box(0.55, 0.35, 0.42, 0.52))
+
+    detector = _FakeDetector(
+        {
+            400: [huge_car1_t400, Target("t3", "#3 Car", 92, 400, car3_t400)],
+            1000: [Target("t3", "#3 Car", 93, 1000, car3_t1000)],
+        }
+    )
+    tracker = AnchorTargetTracker(detector)
+    session = _FakeSession({})
+    visited: list[tuple[int, Box]] = []
+    track = tracker.track_bidirectional(
+        session=session,
+        timestamps=[400, 700, 1000],
+        anchor_box=car3_t700,
+        anchor_timestamp_ms=700,
+        check_cancelled=lambda: None,
+        on_frame=lambda ts, box, _f, _d, _t: visited.append((ts, box)),
+    )
+    # Anchor visited first, then backward (400), then forward (1000)
+    assert [ts for ts, _ in visited] == [700, 400, 1000]
+    assert [tp.box for tp in track] == [car3_t400, car3_t700, car3_t1000]
 
 
 def test_execution_context_cooperative_cancellation() -> None:
+    detector = _FakeDetector()
     recognizer = _FakeRecognizer()
     service = LprService(
         frames=_FakeFrames({}),
-        detector=_FakeDetector(),
+        detector=detector,
+        tracker=AnchorTargetTracker(detector),
         recognizer=recognizer,
         artifacts=_FakeArtifacts(),
         env_probe=_FakeProbe(),

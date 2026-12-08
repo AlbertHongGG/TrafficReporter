@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
-from typing import Protocol, Sequence
+from typing import Callable, Protocol, Sequence
 
-from .models import Box, PlateObservation, RuntimeStatus, Target
+from .models import Box, PlateObservation, RuntimeStatus, Target, TrackPoint
 
 
 class FrameSession(AbstractContextManager["FrameSession"], Protocol):
@@ -22,7 +22,20 @@ class FrameSourceFactory(Protocol):
 
 class VehicleDetector(Protocol):
     def detect(self, frame: object, timestamp_ms: int, conf_threshold: float = 0.28) -> list[Target]: ...
-    def track_step(self, frame: object, timestamp_ms: int, anchor: Box) -> Box | None: ...
+
+
+class TargetTracker(Protocol):
+    """Tracks a selected anchor target bidirectionally across sampled timestamps."""
+
+    def track_bidirectional(
+        self,
+        session: FrameSession,
+        timestamps: Sequence[int],
+        anchor_box: Box,
+        anchor_timestamp_ms: int,
+        check_cancelled: Callable[[], None],
+        on_frame: Callable[[int, Box, object, int, int], None],
+    ) -> list[TrackPoint]: ...
 
 
 class PlateRecognizer(Protocol):

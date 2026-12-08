@@ -13,6 +13,7 @@ from ..application.service import LprService
 from .schema import (
     parse_box,
     parse_profile,
+    parse_vehicle_category,
     serialize_analysis_result,
     serialize_runtime_status,
     serialize_target,
@@ -142,16 +143,21 @@ class StdioServer:
                 timestamp_ms=int(payload.get("timestampMs", 0)),
                 roi_box=parse_box(payload.get("roiBox")),
                 profile=parse_profile(payload.get("profile")),
+                vehicle_category=parse_vehicle_category(payload.get("vehicleCategory")),
                 ctx=ctx,
             )
             return serialize_analysis_result(res)
         if action == "analyze_interval":
+            raw_anchor_ts = payload.get("anchorTimestampMs")
+            anchor_ts = int(raw_anchor_ts) if raw_anchor_ts is not None else None
             res = self._service.analyze_interval(
                 video_path=str(payload["videoPath"]),
                 start_ms=int(payload.get("startMs", 0)),
                 end_ms=int(payload.get("endMs", 0)),
                 anchor_box=parse_box(payload.get("anchorBox")),
+                anchor_timestamp_ms=anchor_ts,
                 profile=parse_profile(payload.get("profile")),
+                vehicle_category=parse_vehicle_category(payload.get("vehicleCategory")),
                 ctx=ctx,
             )
             return serialize_analysis_result(res)

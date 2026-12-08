@@ -12,6 +12,8 @@ from ..domain.models import (
     Evidence,
     RuntimeStatus,
     Target,
+    VehicleCategory,
+    infer_vehicle_category,
 )
 
 
@@ -33,6 +35,14 @@ def parse_profile(raw: Any) -> AnalysisProfile:
     if raw in ("fast", "balanced", "precision"):
         return raw
     return "balanced"
+
+
+def parse_vehicle_category(raw: Any) -> VehicleCategory:
+    if raw in ("car", "motorcycle", "commercial", "unknown"):
+        return raw
+    if isinstance(raw, str):
+        return infer_vehicle_category(raw)
+    return "unknown"
 
 
 def serialize_box(box: Box) -> dict[str, float]:
@@ -83,7 +93,10 @@ def serialize_analysis_result(res: AnalysisResult) -> dict[str, object]:
         "confidence": int(res.confidence),
         "candidates": [serialize_candidate(c) for c in res.candidates],
         "evidence": [serialize_evidence(e) for e in res.evidence],
-        "targets": [serialize_target(t) for t in res.targets],
+        "updatedTrack": [
+            {"timestampMs": int(tp.timestamp_ms), "box": serialize_box(tp.box)}
+            for tp in res.updated_track
+        ],
     }
 
 
