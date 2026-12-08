@@ -93,12 +93,10 @@ pub fn lpr_get_snapshot(
 #[tauri::command]
 #[specta::specta]
 pub async fn lpr_check_engine(state: State<'_, AppState>) -> AppResult<LprEngineStatus> {
-    let handle = state.inner();
-    let val = tokio::task::block_in_place(|| {
-        handle
-            .lpr_worker
-            .execute("status", json!({}), |_, _, _| {})
-    })?;
+    let worker = std::sync::Arc::clone(&state.lpr_worker);
+    let val = tokio::task::spawn_blocking(move || worker.execute("status", json!({}), |_, _, _| {}))
+        .await
+        .map_err(|e| AppError::Internal(format!("LPR status task panicked: {e}")))??;
     serde_json::from_value(val)
         .map_err(|e| AppError::Internal(format!("Invalid engine status payload: {e}")))
 }
@@ -117,13 +115,17 @@ pub async fn lpr_scan_targets(
     let (video_path, _) = resolve_video_path_and_roi(state.inner(), &file_id, timestamp_ms)?;
     emit_lpr_progress(&app, true, "detect", 10, "Scanning vehicles...");
 
-    let worker_res = tokio::task::block_in_place(|| {
-        state.lpr_worker.execute(
+    let worker = std::sync::Arc::clone(&state.lpr_worker);
+    let progress_app = app.clone();
+    let worker_res = tokio::task::spawn_blocking(move || {
+        worker.execute(
             "scan_targets",
             json!({ "videoPath": video_path, "timestampMs": timestamp_ms }),
-            |stage, pct, msg| emit_lpr_progress(&app, true, &stage, pct, &msg),
+            |stage, pct, msg| emit_lpr_progress(&progress_app, true, &stage, pct, &msg),
         )
-    });
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("LPR scan task panicked: {e}")))?;
 
     emit_lpr_progress(&app, false, "idle", 0, "");
     let value = worker_res?;
@@ -163,8 +165,10 @@ pub async fn lpr_analyze_frame(
     let (video_path, roi_box) = resolve_video_path_and_roi(state.inner(), &file_id, timestamp_ms)?;
     emit_lpr_progress(&app, true, "decode", 10, "Analyzing frame...");
 
-    let worker_res = tokio::task::block_in_place(|| {
-        state.lpr_worker.execute(
+    let worker = std::sync::Arc::clone(&state.lpr_worker);
+    let progress_app = app.clone();
+    let worker_res = tokio::task::spawn_blocking(move || {
+        worker.execute(
             "analyze_frame",
             json!({
                 "videoPath": video_path,
@@ -172,9 +176,11 @@ pub async fn lpr_analyze_frame(
                 "roiBox": roi_box,
                 "profile": profile,
             }),
-            |stage, pct, msg| emit_lpr_progress(&app, true, &stage, pct, &msg),
+            |stage, pct, msg| emit_lpr_progress(&progress_app, true, &stage, pct, &msg),
         )
-    });
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("LPR frame task panicked: {e}")))?;
 
     emit_lpr_progress(&app, false, "idle", 0, "");
     let value = worker_res?;
@@ -215,8 +221,10 @@ pub async fn lpr_analyze_interval(
     let (video_path, anchor_box) = resolve_video_path_and_roi(state.inner(), &file_id, start_ms)?;
     emit_lpr_progress(&app, true, "sample", 5, "Starting range analysis...");
 
-    let worker_res = tokio::task::block_in_place(|| {
-        state.lpr_worker.execute(
+    let worker = std::sync::Arc::clone(&state.lpr_worker);
+    let progress_app = app.clone();
+    let worker_res = tokio::task::spawn_blocking(move || {
+        worker.execute(
             "analyze_interval",
             json!({
                 "videoPath": video_path,
@@ -225,9 +233,11 @@ pub async fn lpr_analyze_interval(
                 "anchorBox": anchor_box,
                 "profile": profile,
             }),
-            |stage, pct, msg| emit_lpr_progress(&app, true, &stage, pct, &msg),
+            |stage, pct, msg| emit_lpr_progress(&progress_app, true, &stage, pct, &msg),
         )
-    });
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("LPR range task panicked: {e}")))?;
 
     emit_lpr_progress(&app, false, "idle", 0, "");
     let value = worker_res?;

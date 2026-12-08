@@ -64,19 +64,21 @@ export const PlateConsoleWindow: React.FC = () => {
 
         <div className={titleStyles.center} data-tauri-drag-region />
 
-        <div className={titleStyles.right} data-tauri-drag-region>
-          <button
-            type="button"
-            className={titleStyles.controlBtn}
-            onClick={() => void checkEngine()}
-            disabled={checkingEngine}
-            title="Refresh LPR engine status"
-            aria-label="Refresh LPR engine status"
-          >
-            <RefreshCw size={13} className={checkingEngine ? styles.spin : undefined} />
-          </button>
-          <WindowControls showMaximize={false} />
-        </div>
+        <WindowControls
+          showMaximize={false}
+          prefixSlot={
+            <button
+              type="button"
+              className={titleStyles.controlBtn}
+              onClick={() => void checkEngine()}
+              disabled={checkingEngine}
+              title="Refresh LPR engine status"
+              aria-label="Refresh LPR engine status"
+            >
+              <RefreshCw size={13} className={checkingEngine ? styles.spin : undefined} />
+            </button>
+          }
+        />
       </header>
 
       <main className={`app-main ${styles.shell}`}>

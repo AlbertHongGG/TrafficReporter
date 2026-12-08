@@ -5,9 +5,13 @@ import styles from './TitleBar.module.css';
 
 interface WindowControlsProps {
   showMaximize?: boolean;
+  prefixSlot?: React.ReactNode;
 }
 
-export const WindowControls: React.FC<WindowControlsProps> = ({ showMaximize = true }) => {
+export const WindowControls: React.FC<WindowControlsProps> = ({
+  showMaximize = true,
+  prefixSlot,
+}) => {
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -41,6 +45,7 @@ export const WindowControls: React.FC<WindowControlsProps> = ({ showMaximize = t
 
   return (
     <div data-tauri-drag-region className={styles.right}>
+      {prefixSlot}
       <button
         type="button"
         className={styles.controlBtn}

@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::sync::{Arc, Mutex, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use crate::core::error::{AppError, AppResult};
 use crate::domains::lpr::service::LprStore;
@@ -64,7 +64,7 @@ pub struct AppState {
     media: RwLock<MediaStore>,
     lpr: RwLock<LprStore>,
     lpr_active: AtomicBool,
-    pub lpr_worker: LprWorkerManager,
+    pub lpr_worker: Arc<LprWorkerManager>,
     pub export_control: ExportTaskControl,
     pub window_open_lock: tokio::sync::Mutex<()>,
 }

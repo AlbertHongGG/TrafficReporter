@@ -1,5 +1,5 @@
-use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Write};
+use std::collections::{HashMap, VecDeque};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,11 +15,15 @@ use crate::domains::lpr::protocol::{
 };
 
 type RouteMap = Arc<Mutex<HashMap<String, mpsc::Sender<WorkerOutputMessage>>>>;
+type StderrTail = Arc<Mutex<VecDeque<String>>>;
+
+const STDERR_TAIL_CAP: usize = 15;
 
 struct WorkerSession {
     child: Child,
     stdin: Arc<Mutex<ChildStdin>>,
     routes: RouteMap,
+    stderr_tail: StderrTail,
 }
 
 struct RouteGuard {
@@ -56,7 +60,7 @@ impl LprWorkerManager {
     where
         F: FnMut(String, u32, String),
     {
-        let (stdin, routes) = self.ensure_session()?;
+        let (stdin, routes, stderr_tail) = self.ensure_session()?;
         let req_id = format!("lpr-{}", self.next_id.fetch_add(1, Ordering::SeqCst));
 
         let (tx, rx) = mpsc::channel::<WorkerOutputMessage>();
@@ -87,7 +91,7 @@ impl LprWorkerManager {
             return Err(err);
         }
 
-        let wait_result = Self::await_response(&rx, &mut on_progress);
+        let wait_result = Self::await_response(&rx, &stderr_tail, &mut on_progress);
         if !is_status {
             self.clear_active_id(&req_id);
         }
@@ -176,7 +180,7 @@ impl LprWorkerManager {
         }
     }
 
-    fn ensure_session(&self) -> AppResult<(Arc<Mutex<ChildStdin>>, RouteMap)> {
+    fn ensure_session(&self) -> AppResult<(Arc<Mutex<ChildStdin>>, RouteMap, StderrTail)> {
         let mut guard = self
             .session
             .lock()
@@ -184,7 +188,11 @@ impl LprWorkerManager {
 
         if let Some(existing) = guard.as_mut() {
             if let Ok(None) = existing.child.try_wait() {
-                return Ok((Arc::clone(&existing.stdin), Arc::clone(&existing.routes)));
+                return Ok((
+                    Arc::clone(&existing.stdin),
+                    Arc::clone(&existing.routes),
+                    Arc::clone(&existing.stderr_tail),
+                ));
             }
             *guard = None;
         }
@@ -198,6 +206,8 @@ impl LprWorkerManager {
         cmd.current_dir(&runtime_dir)
             .env("PYTHONPATH", &runtime_dir)
             .env("PYTHONUNBUFFERED", "1")
+            .env("PYTHONUTF8", "1")
+            .env("PYTHONIOENCODING", "utf-8")
             .env("TRAFFIC_LPR_CACHE_DIR", cache_dir)
             .args(["-m", "traffic_lpr_runtime", "serve"])
             .stdin(Stdio::piped())
@@ -221,29 +231,29 @@ impl LprWorkerManager {
             .ok_or_else(|| AppError::Internal("Missing Python worker stdout".to_string()))?;
         let stderr = child.stderr.take();
 
+        let stderr_tail: StderrTail = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_TAIL_CAP)));
         if let Some(err_stream) = stderr {
+            let tail_ref = Arc::clone(&stderr_tail);
             std::thread::spawn(move || {
-                let reader = BufReader::new(err_stream);
-                for line in reader.lines().map_while(Result::ok) {
-                    if !line.trim().is_empty() {
-                        log::debug!("[lpr-worker] {line}");
+                read_lossy_lines(err_stream, |line| {
+                    log::debug!("[lpr-worker] {line}");
+                    if let Ok(mut ring) = tail_ref.lock() {
+                        if ring.len() >= STDERR_TAIL_CAP {
+                            ring.pop_front();
+                        }
+                        ring.push_back(line);
                     }
-                }
+                });
             });
         }
 
         let routes: RouteMap = Arc::new(Mutex::new(HashMap::new()));
         let reader_routes = Arc::clone(&routes);
         std::thread::spawn(move || {
-            let reader = BufReader::new(stdout);
-            for line in reader.lines().map_while(Result::ok) {
-                let trimmed = line.trim();
-                if trimmed.is_empty() {
-                    continue;
-                }
-                let Ok(msg) = serde_json::from_str::<WorkerOutputMessage>(trimmed) else {
+            read_lossy_lines(stdout, |trimmed| {
+                let Ok(msg) = serde_json::from_str::<WorkerOutputMessage>(&trimmed) else {
                     log::warn!("[lpr-worker] ignored non-protocol stdout");
-                    continue;
+                    return;
                 };
                 let target_id = match &msg {
                     WorkerOutputMessage::Progress { id, .. } => id.as_str(),
@@ -256,7 +266,7 @@ impl LprWorkerManager {
                 if let Some(tx) = sender {
                     let _ = tx.send(msg);
                 }
-            }
+            });
             if let Ok(mut map) = reader_routes.lock() {
                 map.clear();
             }
@@ -267,8 +277,9 @@ impl LprWorkerManager {
             child,
             stdin: Arc::clone(&stdin_arc),
             routes: Arc::clone(&routes),
+            stderr_tail: Arc::clone(&stderr_tail),
         });
-        Ok((stdin_arc, routes))
+        Ok((stdin_arc, routes, stderr_tail))
     }
 
     fn write_request(
@@ -296,6 +307,7 @@ impl LprWorkerManager {
 
     fn await_response<F>(
         rx: &mpsc::Receiver<WorkerOutputMessage>,
+        stderr_tail: &StderrTail,
         on_progress: &mut F,
     ) -> AppResult<Value>
     where
@@ -334,10 +346,40 @@ impl LprWorkerManager {
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => continue,
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    return Err(AppError::Internal(
-                        "Python LPR worker closed unexpectedly".to_string(),
-                    ));
+                    let tail = stderr_tail
+                        .lock()
+                        .ok()
+                        .filter(|ring| !ring.is_empty())
+                        .map(|ring| ring.iter().cloned().collect::<Vec<_>>().join(" | "));
+                    let message = match tail {
+                        Some(summary) => format!("Python LPR worker closed unexpectedly: {summary}"),
+                        None => "Python LPR worker closed unexpectedly".to_string(),
+                    };
+                    return Err(AppError::Internal(message));
                 }
+            }
+        }
+    }
+}
+
+/// Byte-safe line reader that survives Windows CP950/non-UTF-8 bytes in child streams.
+fn read_lossy_lines<R: Read, F: FnMut(String)>(stream: R, mut on_line: F) {
+    let mut reader = BufReader::new(stream);
+    let mut buf = Vec::with_capacity(512);
+    loop {
+        buf.clear();
+        match reader.read_until(b'\n', &mut buf) {
+            Ok(0) => break,
+            Ok(_) => {
+                let text = String::from_utf8_lossy(&buf);
+                let trimmed = text.trim();
+                if !trimmed.is_empty() {
+                    on_line(trimmed.to_string());
+                }
+            }
+            Err(err) => {
+                log::warn!("[lpr-worker] stream read stopped: {err}");
+                break;
             }
         }
     }
@@ -389,4 +431,53 @@ fn resolve_python_executable(runtime_dir: &Path) -> PathBuf {
     }
 
     PathBuf::from("python")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn lossy_line_reader_survives_invalid_utf8_bytes() {
+        let raw: Vec<u8> = b"first line\n\xff\xfe\xfd invalid\nthird line\n".to_vec();
+        let mut lines = Vec::new();
+        read_lossy_lines(Cursor::new(raw), |line| lines.push(line));
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[0], "first line");
+        assert!(lines[1].contains("invalid"));
+        assert_eq!(lines[2], "third line");
+    }
+
+    #[test]
+    #[ignore = "Requires local Python venv and ONNX/YOLO models"]
+    fn e2e_worker_executes_status_and_frame_analysis() {
+        let manager = LprWorkerManager::default();
+        let status = manager
+            .execute("status", serde_json::json!({}), |_, _, _| {})
+            .expect("status command should succeed");
+        assert_eq!(status.get("ready").and_then(|v| v.as_bool()), Some(true));
+
+        let video_path = std::env::temp_dir().join("lpr_diag.mp4");
+        if video_path.exists() {
+            let mut progress_seen = 0u32;
+            let res = manager
+                .execute(
+                    "analyze_frame",
+                    serde_json::json!({
+                        "videoPath": video_path.to_string_lossy(),
+                        "timestampMs": 0,
+                        "roiBox": null,
+                        "profile": "fast"
+                    }),
+                    |_, pct, _| {
+                        progress_seen = pct;
+                    },
+                )
+                .expect("analyze_frame should succeed");
+            assert_eq!(res.get("bestPlate").and_then(|v| v.as_str()), Some("AMK-0522"));
+            assert_eq!(progress_seen, 100);
+        }
+        manager.shutdown();
+    }
 }
