@@ -8,17 +8,17 @@ pub fn create_builder() -> tauri_specta::Builder<tauri::Wry> {
     ipc::create_builder()
 }
 
+pub fn export_bindings_if_changed(out_path: impl AsRef<std::path::Path>) {
+    let builder = create_builder();
+    ipc::export_bindings_if_changed(&builder, out_path);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = create_builder();
 
     #[cfg(debug_assertions)]
-    builder
-        .export(
-            specta_typescript::Typescript::default(),
-            "../src/bindings/tauri.ts",
-        )
-        .expect("Failed to export TypeScript bindings");
+    ipc::export_bindings_if_changed(&builder, "../src/bindings/tauri.ts");
 
     tauri::Builder::default()
         .plugin(

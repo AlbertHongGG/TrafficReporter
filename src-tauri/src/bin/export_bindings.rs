@@ -5,7 +5,5 @@ fn main() {
         "../src/bindings/tauri.ts"
     };
 
-    app_lib::create_builder()
-        .export(specta_typescript::Typescript::default(), out_path)
-        .expect("Failed to export TypeScript bindings");
+    app_lib::export_bindings_if_changed(out_path);
 }
