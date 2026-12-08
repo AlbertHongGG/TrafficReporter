@@ -20,7 +20,7 @@ export const OutputPathField: React.FC<OutputPathFieldProps> = ({ file, disabled
   const ext = activeExtension(mode, videoFormat, imageFormat);
 
   return (
-    <div className={styles.fieldRow}>
+    <div className={styles.field}>
       <span className={styles.fieldLabel}>Save to</span>
       <div className={styles.pathGroup}>
         <input
@@ -38,7 +38,7 @@ export const OutputPathField: React.FC<OutputPathFieldProps> = ({ file, disabled
           onClick={() => void pickOutputPath(file)}
           aria-label="Choose output path"
         >
-          <FolderOpen size={15} />
+          <FolderOpen size={14} />
         </button>
       </div>
     </div>

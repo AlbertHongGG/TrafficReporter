@@ -11,6 +11,7 @@ interface SegmentedControlProps<T extends string> {
   onChange: (next: T) => void;
   disabled?: boolean;
   fullWidth?: boolean;
+  size?: 'default' | 'compact';
   ariaLabel?: string;
 }
 
@@ -20,14 +21,19 @@ export function SegmentedControl<T extends string>({
   onChange,
   disabled = false,
   fullWidth = false,
+  size = 'default',
   ariaLabel,
 }: SegmentedControlProps<T>) {
+  const containerClasses = [
+    styles.segmented,
+    size === 'compact' ? styles.compact : '',
+    fullWidth ? styles.fullWidth : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <div
-      role="radiogroup"
-      aria-label={ariaLabel}
-      className={`${styles.segmented} ${fullWidth ? styles.fullWidth : ''}`}
-    >
+    <div role="radiogroup" aria-label={ariaLabel} className={containerClasses}>
       {options.map((opt) => {
         const active = opt.value === value;
         return (

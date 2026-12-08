@@ -36,16 +36,22 @@ pub enum CompressionPreset {
 #[serde(rename_all = "camelCase")]
 pub enum ResolutionCap {
     Original,
+    P2160,
+    P1440,
     P1080,
     P720,
+    P480,
 }
 
 impl ResolutionCap {
     pub fn max_height(self) -> Option<u32> {
         match self {
             ResolutionCap::Original => None,
+            ResolutionCap::P2160 => Some(2160),
+            ResolutionCap::P1440 => Some(1440),
             ResolutionCap::P1080 => Some(1080),
             ResolutionCap::P720 => Some(720),
+            ResolutionCap::P480 => Some(480),
         }
     }
 }

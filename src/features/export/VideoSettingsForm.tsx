@@ -1,6 +1,13 @@
-import React from 'react';
-import type { CompressionPreset, ResolutionCap, VideoCodec, VideoFormat } from '../../bindings/tauri';
-import { SegmentedControl } from '../../components/ui/SegmentedControl';
+import React, { useMemo } from 'react';
+import type {
+  CompressionPreset,
+  MediaFile,
+  ResolutionCap,
+  VideoCodec,
+  VideoFormat,
+} from '../../bindings/tauri';
+import { Select } from '../../components/ui/Select';
+import { buildResolutionOptions, normalizeResolutionCap } from './resolutionOptions';
 import { useExportStore } from './useExportStore';
 import styles from './ExportConsole.module.css';
 
@@ -21,17 +28,12 @@ const QUALITY_OPTIONS = [
   { value: 'compact', label: 'Compact' },
 ] as const;
 
-const RESOLUTION_OPTIONS = [
-  { value: 'original', label: 'Original' },
-  { value: 'p1080', label: '1080p' },
-  { value: 'p720', label: '720p' },
-] as const;
-
 interface VideoSettingsFormProps {
+  file: MediaFile;
   disabled: boolean;
 }
 
-export const VideoSettingsForm: React.FC<VideoSettingsFormProps> = ({ disabled }) => {
+export const VideoSettingsForm: React.FC<VideoSettingsFormProps> = ({ file, disabled }) => {
   const format = useExportStore((s) => s.videoFormat);
   const codec = useExportStore((s) => s.videoCodec);
   const quality = useExportStore((s) => s.videoQuality);
@@ -41,12 +43,17 @@ export const VideoSettingsForm: React.FC<VideoSettingsFormProps> = ({ disabled }
   const setQuality = useExportStore((s) => s.setVideoQuality);
   const setResolution = useExportStore((s) => s.setResolution);
 
+  const resolutionOptions = useMemo(
+    () => buildResolutionOptions(file.width, file.height),
+    [file.width, file.height],
+  );
+  const effectiveResolution = normalizeResolutionCap(resolution, file.width, file.height);
+
   return (
-    <>
-      <div className={styles.fieldRow}>
+    <div className={styles.grid2}>
+      <div className={styles.field}>
         <span className={styles.fieldLabel}>Format</span>
-        <SegmentedControl<VideoFormat>
-          fullWidth
+        <Select<VideoFormat>
           disabled={disabled}
           options={FORMAT_OPTIONS}
           value={format}
@@ -55,10 +62,9 @@ export const VideoSettingsForm: React.FC<VideoSettingsFormProps> = ({ disabled }
         />
       </div>
 
-      <div className={styles.fieldRow}>
+      <div className={styles.field}>
         <span className={styles.fieldLabel}>Codec</span>
-        <SegmentedControl<VideoCodec>
-          fullWidth
+        <Select<VideoCodec>
           disabled={disabled}
           options={CODEC_OPTIONS}
           value={codec}
@@ -67,10 +73,20 @@ export const VideoSettingsForm: React.FC<VideoSettingsFormProps> = ({ disabled }
         />
       </div>
 
-      <div className={styles.fieldRow}>
+      <div className={styles.field}>
+        <span className={styles.fieldLabel}>Resolution</span>
+        <Select<ResolutionCap>
+          disabled={disabled}
+          options={resolutionOptions}
+          value={effectiveResolution}
+          onChange={setResolution}
+          ariaLabel="Video resolution"
+        />
+      </div>
+
+      <div className={styles.field}>
         <span className={styles.fieldLabel}>Quality</span>
-        <SegmentedControl<CompressionPreset>
-          fullWidth
+        <Select<CompressionPreset>
           disabled={disabled}
           options={QUALITY_OPTIONS}
           value={quality}
@@ -78,18 +94,6 @@ export const VideoSettingsForm: React.FC<VideoSettingsFormProps> = ({ disabled }
           ariaLabel="Video quality"
         />
       </div>
-
-      <div className={styles.fieldRow}>
-        <span className={styles.fieldLabel}>Resolution</span>
-        <SegmentedControl<ResolutionCap>
-          fullWidth
-          disabled={disabled}
-          options={RESOLUTION_OPTIONS}
-          value={resolution}
-          onChange={setResolution}
-          ariaLabel="Video resolution"
-        />
-      </div>
-    </>
+    </div>
   );
 };

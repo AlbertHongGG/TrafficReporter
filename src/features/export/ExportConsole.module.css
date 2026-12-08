@@ -10,11 +10,11 @@
 .consoleBody {
   flex: 1;
   min-height: 0;
-  padding: 14px 20px 18px;
+  padding: 16px 20px 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  overflow: hidden;
+  justify-content: space-between;
+  gap: 14px;
 }
 
 .emptyState {
@@ -29,21 +29,15 @@
   font-size: 13px;
 }
 
-.contextStrip {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+.mediaSummary {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-shrink: 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.contextName {
-  font-size: 12px;
+.mediaName {
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-primary);
   white-space: nowrap;
@@ -51,45 +45,44 @@
   text-overflow: ellipsis;
 }
 
-.contextMeta {
+.mediaMeta {
   font-size: 11px;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-  white-space: nowrap;
+  color: var(--text-muted);
 }
 
-.settingsCard {
-  flex: 1;
-  min-height: 0;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-light);
+.formStack {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 12px;
 }
 
-.fieldRow {
+.grid2 {
   display: grid;
-  grid-template-columns: 88px 1fr;
-  align-items: center;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
 }
 
 .fieldLabel {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
 }
 
-.toggleBtn {
-  height: 34px;
-  padding: 0 12px;
+.toggleRow {
+  height: 32px;
+  padding: 0 10px;
   border-radius: var(--radius-md);
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border-light);
   display: flex;
   align-items: center;
@@ -99,14 +92,14 @@
   transition: border-color 0.14s ease, color 0.14s ease;
 }
 
-.toggleBtn:hover:not(:disabled) {
+.toggleRow:hover:not(:disabled) {
   border-color: var(--border-strong);
   color: var(--text-primary);
 }
 
 .togglePill {
-  width: 30px;
-  height: 16px;
+  width: 28px;
+  height: 15px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.14);
   position: relative;
@@ -121,15 +114,15 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   border-radius: 999px;
   background: #fff;
   transition: transform 0.15s ease;
 }
 
 .togglePillActive .toggleThumb {
-  transform: translateX(14px);
+  transform: translateX(13px);
   background: #000;
 }
 
@@ -142,15 +135,16 @@
 .pathInput {
   flex: 1;
   min-width: 0;
-  height: 34px;
+  height: 32px;
   padding: 0 10px;
   border-radius: var(--radius-md);
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border-light);
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-primary);
   outline: none;
+  transition: border-color 0.14s ease;
 }
 
 .pathInput:focus {
@@ -158,116 +152,89 @@
 }
 
 .browseBtn {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   border-radius: var(--radius-md);
-  background: var(--bg-surface-elevated);
+  background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border-light);
   color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: border-color 0.14s ease, color 0.14s ease;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
 }
 
 .browseBtn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
   border-color: var(--border-strong);
   color: var(--text-primary);
 }
 
-.footer {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.progressWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.progressMeta {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-}
-
-.progressTrack {
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-}
-
-.progressFill {
-  height: 100%;
-  background: var(--accent-primary);
-  transition: width 0.15s linear;
-}
-
-.statusRow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-family: var(--font-mono);
-}
-
-.statusSuccess {
-  color: var(--accent-success);
-}
-
-.statusError {
-  color: var(--accent-danger);
-}
-
-.actionRow {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.primaryBtn,
-.cancelBtn {
+.actionBtn {
+  width: 100%;
   height: 36px;
-  padding: 0 18px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
+  background: var(--accent-primary);
+  color: #000;
   font-size: 12px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  transition: background 0.14s ease, opacity 0.14s ease;
+  gap: 7px;
+  transition: background 0.14s ease;
 }
 
-.primaryBtn {
-  width: 100%;
-  background: var(--accent-primary);
-  color: #000;
-}
-
-.primaryBtn:hover:not(:disabled) {
+.actionBtn:hover {
   background: var(--accent-primary-hover);
 }
 
-.primaryBtn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.cancelBtn {
+.morphProgress {
+  position: relative;
   width: 100%;
-  background: rgba(239, 68, 68, 0.14);
-  border: 1px solid rgba(239, 68, 68, 0.4);
-  color: #fca5a5;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.cancelBtn:hover {
-  background: rgba(239, 68, 68, 0.24);
+.morphFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(212, 175, 55, 0.24);
+  transition: width 0.16s linear;
+}
+
+.morphLabel {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.morphCancelBtn {
+  position: absolute;
+  right: 6px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.morphCancelBtn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
 }

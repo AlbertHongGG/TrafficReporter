@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CompressionPreset, ImageFormat } from '../../bindings/tauri';
-import { SegmentedControl } from '../../components/ui/SegmentedControl';
+import { Select } from '../../components/ui/Select';
 import { useExportStore } from './useExportStore';
 import styles from './ExportConsole.module.css';
 
@@ -30,38 +30,38 @@ export const FrameSettingsForm: React.FC<FrameSettingsFormProps> = ({ disabled }
 
   return (
     <>
-      <div className={styles.fieldRow}>
-        <span className={styles.fieldLabel}>Format</span>
-        <SegmentedControl<ImageFormat>
-          fullWidth
-          disabled={disabled}
-          options={IMAGE_FORMAT_OPTIONS}
-          value={format}
-          onChange={setFormat}
-          ariaLabel="Image format"
-        />
+      <div className={styles.grid2}>
+        <div className={styles.field}>
+          <span className={styles.fieldLabel}>Format</span>
+          <Select<ImageFormat>
+            disabled={disabled}
+            options={IMAGE_FORMAT_OPTIONS}
+            value={format}
+            onChange={setFormat}
+            ariaLabel="Image format"
+          />
+        </div>
+
+        <div className={styles.field}>
+          <span className={styles.fieldLabel}>Quality</span>
+          <Select<CompressionPreset>
+            disabled={disabled || format === 'png'}
+            options={QUALITY_OPTIONS}
+            value={quality}
+            onChange={setQuality}
+            ariaLabel="Image quality"
+          />
+        </div>
       </div>
 
-      <div className={styles.fieldRow}>
-        <span className={styles.fieldLabel}>Quality</span>
-        <SegmentedControl<CompressionPreset>
-          fullWidth
-          disabled={disabled || format === 'png'}
-          options={QUALITY_OPTIONS}
-          value={quality}
-          onChange={setQuality}
-          ariaLabel="Image quality"
-        />
-      </div>
-
-      <div className={styles.fieldRow}>
+      <div className={styles.field}>
         <span className={styles.fieldLabel}>Markers</span>
         <button
           type="button"
           role="switch"
           aria-checked={includeMarkers}
           disabled={disabled}
-          className={styles.toggleBtn}
+          className={styles.toggleRow}
           onClick={() => setIncludeMarkers(!includeMarkers)}
         >
           <span>Include ROI Markers</span>

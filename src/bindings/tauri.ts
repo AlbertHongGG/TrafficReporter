@@ -119,7 +119,7 @@ export type PlayheadSyncedEvent = {
 	playheadMs: number,
 };
 
-export type ResolutionCap = "original" | "p1080" | "p720";
+export type ResolutionCap = "original" | "p2160" | "p1440" | "p1080" | "p720" | "p480";
 
 export type RoiMarker = {
 	id: string,

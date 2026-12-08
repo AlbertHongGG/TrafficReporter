@@ -18,7 +18,7 @@ impl ConsoleWindowKind {
 
     pub fn title(self) -> &'static str {
         match self {
-            ConsoleWindowKind::Export => "Export Console",
+            ConsoleWindowKind::Export => "Export",
         }
     }
 
@@ -30,13 +30,13 @@ impl ConsoleWindowKind {
 
     pub fn default_size(self) -> (f64, f64) {
         match self {
-            ConsoleWindowKind::Export => (520.0, 600.0),
+            ConsoleWindowKind::Export => (420.0, 355.0),
         }
     }
 
     pub fn min_size(self) -> (f64, f64) {
         match self {
-            ConsoleWindowKind::Export => (460.0, 540.0),
+            ConsoleWindowKind::Export => (380.0, 330.0),
         }
     }
 }
