@@ -1,17 +1,20 @@
 import React from 'react';
-import { Archive, Brain, FileOutput, ImageDown, Import, Target } from 'lucide-react';
-import type { MediaFile } from '../../bindings/tauri';
+import { Brain, FileOutput, Import, Target } from 'lucide-react';
+import { commands } from '../../bindings/tauri';
 import { openImportVideoDialog } from '../media-bin/mediaDialogs';
 import { notify } from '../notifications/useNotificationStore';
 import { useMediaStore } from '../../stores/useMediaStore';
 import styles from './Workspace.module.css';
 
-interface WorkspaceToolbarProps {
-  activeFile: MediaFile | null;
-}
-
-export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({ activeFile }) => {
+export const WorkspaceToolbar: React.FC = () => {
   const isImporting = useMediaStore((s) => s.isImporting);
+
+  const handleOpenExport = async () => {
+    const res = await commands.windowOpenConsole('export');
+    if (res.status === 'error') {
+      notify.error(res.error.message);
+    }
+  };
 
   const notifyPlaceholder = (featureName: string) => {
     notify.info(`${featureName} module is scheduled for the next implementation phase.`);
@@ -23,16 +26,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({ activeFile }
         <button
           type="button"
           className={styles.toolbarButton}
-          disabled={!activeFile || activeFile.status !== 'ready'}
-          onClick={() => notifyPlaceholder('Frame capture')}
-        >
-          <ImageDown size={14} />
-          Frame
-        </button>
-        <button
-          type="button"
-          className={styles.toolbarButton}
-          onClick={() => notifyPlaceholder('Export')}
+          onClick={() => void handleOpenExport()}
         >
           <FileOutput size={14} />
           Export
@@ -52,15 +46,6 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({ activeFile }
         >
           <Brain size={14} />
           AI
-        </button>
-        <button
-          type="button"
-          className={styles.toolbarButton}
-          disabled={!activeFile}
-          onClick={() => notifyPlaceholder('Compact')}
-        >
-          <Archive size={14} />
-          Compact
         </button>
         <button
           type="button"

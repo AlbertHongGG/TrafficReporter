@@ -3,10 +3,15 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { Copy, Minus, Square, X } from 'lucide-react';
 import styles from './TitleBar.module.css';
 
-export const WindowControls: React.FC = () => {
+interface WindowControlsProps {
+  showMaximize?: boolean;
+}
+
+export const WindowControls: React.FC<WindowControlsProps> = ({ showMaximize = true }) => {
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
+    if (!showMaximize) return;
     const win = getCurrentWindow();
     let mounted = true;
     let unlisten: (() => void) | undefined;
@@ -32,43 +37,33 @@ export const WindowControls: React.FC = () => {
       mounted = false;
       unlisten?.();
     };
-  }, []);
-
-  const handleMinimize = () => {
-    void getCurrentWindow().minimize();
-  };
-
-  const handleToggleMaximize = () => {
-    void getCurrentWindow().toggleMaximize();
-  };
-
-  const handleClose = () => {
-    void getCurrentWindow().close();
-  };
+  }, [showMaximize]);
 
   return (
     <div className={styles.right}>
       <button
         type="button"
         className={styles.controlBtn}
-        onClick={handleMinimize}
+        onClick={() => void getCurrentWindow().minimize()}
         aria-label="Minimize window"
       >
         <Minus size={14} />
       </button>
-      <button
-        type="button"
-        className={styles.controlBtn}
-        onClick={handleToggleMaximize}
-        aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
-      >
-        {isMaximized ? <Copy size={11} /> : <Square size={12} />}
-      </button>
+      {showMaximize && (
+        <button
+          type="button"
+          className={styles.controlBtn}
+          onClick={() => void getCurrentWindow().toggleMaximize()}
+          aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
+        >
+          {isMaximized ? <Copy size={11} /> : <Square size={12} />}
+        </button>
+      )}
       <button
         type="button"
         className={`${styles.controlBtn} ${styles.closeBtn}`}
-        onClick={handleClose}
-        aria-label="Close application"
+        onClick={() => void getCurrentWindow().close()}
+        aria-label="Close window"
       >
         <X size={14} />
       </button>

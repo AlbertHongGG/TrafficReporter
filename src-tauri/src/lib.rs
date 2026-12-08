@@ -2,6 +2,8 @@ pub mod core;
 pub mod domains;
 pub mod ipc;
 
+use tauri::Manager;
+
 use crate::core::state::AppState;
 
 pub fn create_builder() -> tauri_specta::Builder<tauri::Wry> {
@@ -29,6 +31,16 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::new())
         .invoke_handler(builder.invoke_handler())
+        .on_window_event(|window, event| {
+            if window.label() == "main"
+                && matches!(
+                    event,
+                    tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed
+                )
+            {
+                domains::windows::service::close_all_consoles(window.app_handle());
+            }
+        })
         .setup(move |app| {
             builder.mount_events(app);
             Ok(())

@@ -2,7 +2,7 @@ use tauri::{AppHandle, State};
 use tauri_specta::Event;
 
 use crate::core::error::AppResult;
-use crate::core::events::MediaStateChangedEvent;
+use crate::core::events::{MediaStateChangedEvent, PlayheadSyncedEvent};
 use crate::core::state::AppState;
 use crate::domains::media::model::{MarkerRect, MediaWorkspaceSnapshot};
 use crate::domains::media::probe::probe_media_file;
@@ -267,6 +267,7 @@ pub fn media_redo(
 #[tauri::command]
 #[specta::specta]
 pub fn media_update_viewport_prefs(
+    app: AppHandle,
     state: State<'_, AppState>,
     file_id: String,
     playhead_ms: Option<u32>,
@@ -280,5 +281,15 @@ pub fn media_update_viewport_prefs(
         zoom,
         preview_muted,
         preview_volume,
-    )
+    )?;
+
+    if let Some(ms) = playhead_ms {
+        let _ = PlayheadSyncedEvent {
+            file_id,
+            playhead_ms: ms,
+        }
+        .emit(&app);
+    }
+
+    Ok(())
 }

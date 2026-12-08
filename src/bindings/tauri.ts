@@ -29,16 +29,49 @@ export const commands = {
 	mediaUndo: (fileId: string) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_undo", { fileId })),
 	mediaRedo: (fileId: string) => typedError<MediaWorkspaceSnapshot, AppError>(__TAURI_INVOKE("media_redo", { fileId })),
 	mediaUpdateViewportPrefs: (fileId: string, playheadMs: number | null, zoom: number | null, previewMuted: boolean | null, previewVolume: number | null) => typedError<null, AppError>(__TAURI_INVOKE("media_update_viewport_prefs", { fileId, playheadMs, zoom, previewMuted, previewVolume })),
+	windowOpenConsole: (kind: ConsoleWindowKind) => typedError<null, AppError>(__TAURI_INVOKE("window_open_console", { kind })),
+	exportFrame: (request: FrameExportRequest) => typedError<ExportResult, AppError>(__TAURI_INVOKE("export_frame", { request })),
+	exportVideo: (request: VideoExportRequest) => typedError<ExportResult, AppError>(__TAURI_INVOKE("export_video", { request })),
+	exportCancel: () => __TAURI_INVOKE<void>("export_cancel"),
 };
 
 /** Events */
 export const events = {
+	exportProgressEvent: makeEvent<ExportProgressEvent>("export-progress-event"),
 	mediaStateChangedEvent: makeEvent<MediaStateChangedEvent>("media-state-changed-event"),
 	playerCommandEvent: makeEvent<PlayerCommandEvent>("player-command-event"),
+	playheadSyncedEvent: makeEvent<PlayheadSyncedEvent>("playhead-synced-event"),
 };
 
 /* Types */
 export type AppError = { kind: "mediaProbe"; message: string } | { kind: "invalidOperation"; message: string } | { kind: "notFound"; message: string } | { kind: "internal"; message: string };
+
+export type CompressionPreset = "high" | "balanced" | "compact";
+
+export type ConsoleWindowKind = "export";
+
+export type ExportProgressEvent = ExportProgressPayload;
+
+export type ExportProgressPayload = {
+	phase: string,
+	progress: number | null,
+	detail: string,
+};
+
+export type ExportResult = {
+	outputPath: string,
+	bytesWritten: number,
+};
+
+export type FrameExportRequest = {
+	fileId: string,
+	outputPath: string,
+	format: ImageFormat,
+	quality: CompressionPreset,
+	includeMarkers: boolean,
+};
+
+export type ImageFormat = "jpg" | "webp" | "png";
 
 export type MarkerRect = {
 	x: number | null,
@@ -81,6 +114,13 @@ export type MediaWorkspaceSnapshot = {
 
 export type PlayerCommandEvent = { type: "seekTo"; fileId: string; timeMs: number } | { type: "setPlaying"; fileId: string; playing: boolean };
 
+export type PlayheadSyncedEvent = {
+	fileId: string,
+	playheadMs: number,
+};
+
+export type ResolutionCap = "original" | "p1080" | "p720";
+
 export type RoiMarker = {
 	id: string,
 	x: number | null,
@@ -96,6 +136,19 @@ export type TimelineClip = {
 	outPointMs: number,
 	muted: boolean,
 };
+
+export type VideoCodec = "h264" | "h265" | "av1";
+
+export type VideoExportRequest = {
+	fileId: string,
+	outputPath: string,
+	format: VideoFormat,
+	codec: VideoCodec,
+	quality: CompressionPreset,
+	resolution: ResolutionCap,
+};
+
+export type VideoFormat = "mp4" | "mkv";
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

@@ -8,6 +8,13 @@ use crate::domains::media::model::MediaWorkspaceSnapshot;
 pub struct MediaStateChangedEvent(pub MediaWorkspaceSnapshot);
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayheadSyncedEvent {
+    pub file_id: String,
+    pub playhead_ms: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PlayerCommandEvent {
     SeekTo {
@@ -22,3 +29,14 @@ pub enum PlayerCommandEvent {
         playing: bool,
     },
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportProgressPayload {
+    pub phase: String,
+    pub progress: f64,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+pub struct ExportProgressEvent(pub ExportProgressPayload);

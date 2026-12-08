@@ -3,35 +3,45 @@ use std::path::Path;
 
 use tauri_specta::{collect_commands, collect_events, Builder};
 
-use crate::core::events::{MediaStateChangedEvent, PlayerCommandEvent};
-use crate::domains::media::commands;
+use crate::core::events::{
+    ExportProgressEvent, MediaStateChangedEvent, PlayerCommandEvent, PlayheadSyncedEvent,
+};
+use crate::domains::export::commands as export_commands;
+use crate::domains::media::commands as media_commands;
+use crate::domains::windows::commands as window_commands;
 
 pub fn create_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .commands(collect_commands![
-            commands::media_get_snapshot,
-            commands::media_import_files,
-            commands::media_relink_file,
-            commands::media_remove_file,
-            commands::media_set_active_file,
-            commands::media_select_clips,
-            commands::media_move_clip,
-            commands::media_trim_clip_start,
-            commands::media_trim_clip_end,
-            commands::media_split_clip,
-            commands::media_delete_clips,
-            commands::media_set_clips_muted,
-            commands::media_add_marker,
-            commands::media_update_marker,
-            commands::media_remove_marker,
-            commands::media_clear_markers,
-            commands::media_undo,
-            commands::media_redo,
-            commands::media_update_viewport_prefs,
+            media_commands::media_get_snapshot,
+            media_commands::media_import_files,
+            media_commands::media_relink_file,
+            media_commands::media_remove_file,
+            media_commands::media_set_active_file,
+            media_commands::media_select_clips,
+            media_commands::media_move_clip,
+            media_commands::media_trim_clip_start,
+            media_commands::media_trim_clip_end,
+            media_commands::media_split_clip,
+            media_commands::media_delete_clips,
+            media_commands::media_set_clips_muted,
+            media_commands::media_add_marker,
+            media_commands::media_update_marker,
+            media_commands::media_remove_marker,
+            media_commands::media_clear_markers,
+            media_commands::media_undo,
+            media_commands::media_redo,
+            media_commands::media_update_viewport_prefs,
+            window_commands::window_open_console,
+            export_commands::export_frame,
+            export_commands::export_video,
+            export_commands::export_cancel,
         ])
         .events(collect_events![
             MediaStateChangedEvent,
+            PlayheadSyncedEvent,
             PlayerCommandEvent,
+            ExportProgressEvent,
         ])
 }
 

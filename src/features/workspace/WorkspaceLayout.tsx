@@ -49,7 +49,7 @@ export const WorkspaceLayout: React.FC = () => {
 
   return (
     <div className={styles.workspace}>
-      <WorkspaceToolbar activeFile={activeFile} />
+      <WorkspaceToolbar />
 
       <div className={styles.content}>
         <MediaBin onBeforeFileSwitch={stopPlayback} />

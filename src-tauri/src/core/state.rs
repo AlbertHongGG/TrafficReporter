@@ -1,12 +1,67 @@
-use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use crate::core::error::{AppError, AppResult};
 use crate::domains::media::service::MediaStore;
+
+#[derive(Default)]
+pub struct ExportTaskControl {
+    active: AtomicBool,
+    cancelled: AtomicBool,
+    child_pid: Mutex<Option<u32>>,
+}
+
+impl ExportTaskControl {
+    pub fn try_begin(&self) -> AppResult<()> {
+        if self
+            .active
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return Err(AppError::InvalidOperation(
+                "An export task is already running".to_string(),
+            ));
+        }
+        self.cancelled.store(false, Ordering::SeqCst);
+        Ok(())
+    }
+
+    pub fn finish(&self) {
+        if let Ok(mut pid) = self.child_pid.lock() {
+            *pid = None;
+        }
+        self.active.store(false, Ordering::SeqCst);
+    }
+
+    pub fn set_child_pid(&self, pid: Option<u32>) {
+        if let Ok(mut guard) = self.child_pid.lock() {
+            *guard = pid;
+        }
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
+    }
+
+    pub fn request_cancel(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+        if let Ok(guard) = self.child_pid.lock() {
+            if let Some(pid) = *guard {
+                let mut cmd = std::process::Command::new("taskkill");
+                crate::core::process::apply_no_window(&mut cmd);
+                cmd.args(["/PID", &pid.to_string(), "/T", "/F"]);
+                let _ = cmd.output();
+            }
+        }
+    }
+}
 
 /// Central application state owned by Rust (Single Source of Truth).
 #[derive(Default)]
 pub struct AppState {
     media: RwLock<MediaStore>,
+    pub export_control: ExportTaskControl,
+    pub window_open_lock: tokio::sync::Mutex<()>,
 }
 
 impl AppState {
