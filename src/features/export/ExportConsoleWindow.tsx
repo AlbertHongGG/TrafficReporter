@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Film } from 'lucide-react';
+import { Clock, Film, Monitor } from 'lucide-react';
 import { events } from '../../bindings/tauri';
 import { selectActiveFile, useMediaStore } from '../../stores/useMediaStore';
 import { formatPreciseTime, getTimelineDurationMs } from '../timeline/timelineMath';
@@ -61,7 +61,6 @@ export const ExportConsoleWindow: React.FC = () => {
     };
   }, [initSync, setProgress]);
 
-  // Keep selected resolution valid when switching between videos of different sizes
   useEffect(() => {
     if (!activeFile) return;
     const normalized = normalizeResolutionCap(resolution, activeFile.width, activeFile.height);
@@ -83,18 +82,25 @@ export const ExportConsoleWindow: React.FC = () => {
       <div className={styles.consoleBody}>
         {!activeFile ? (
           <div className={styles.emptyState}>
-            <Film size={28} />
+            <Film size={32} />
             <span>Import a video in the main window to begin exporting.</span>
           </div>
         ) : (
           <>
-            <div className={styles.mediaSummary}>
-              <span className={styles.mediaName}>{activeFile.name}</span>
-              <span className={styles.mediaMeta}>
-                {mode === 'video'
-                  ? `${activeFile.width}×${activeFile.height} · ${formatPreciseTime(durationMs)}`
-                  : `${activeFile.width}×${activeFile.height} · @ ${formatPreciseTime(displayedPlayheadMs)}`}
-              </span>
+            <div className={styles.mediaHero}>
+              <h1 className={styles.mediaName}>{activeFile.name}</h1>
+              <div className={styles.metaPills}>
+                <span className={styles.metaPill}>
+                  <Monitor size={13} />
+                  {activeFile.width}×{activeFile.height}
+                </span>
+                <span className={styles.metaPill}>
+                  <Clock size={13} />
+                  {mode === 'video'
+                    ? formatPreciseTime(durationMs)
+                    : `@ ${formatPreciseTime(displayedPlayheadMs)}`}
+                </span>
+              </div>
             </div>
 
             <div className={styles.formStack}>

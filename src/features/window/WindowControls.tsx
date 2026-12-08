@@ -40,7 +40,7 @@ export const WindowControls: React.FC<WindowControlsProps> = ({ showMaximize = t
   }, [showMaximize]);
 
   return (
-    <div className={styles.right}>
+    <div data-tauri-drag-region className={styles.right}>
       <button
         type="button"
         className={styles.controlBtn}

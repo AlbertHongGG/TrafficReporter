@@ -77,7 +77,18 @@ pub async fn run_export_frame(
         let mut cmd = Command::new(&ffmpeg_bin);
         apply_no_window(&mut cmd);
 
-        cmd.args(["-y", "-ss", &seek_arg, "-i", &file.path, "-frames:v", "1"]);
+        cmd.args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-ss",
+            &seek_arg,
+            "-i",
+            &file.path,
+            "-frames:v",
+            "1",
+        ]);
         if let Some(filter) = vf {
             cmd.args(["-vf", &filter]);
         }
@@ -188,6 +199,9 @@ fn execute_video_ffmpeg(
     apply_no_window(&mut cmd);
 
     cmd.args([
+        "-hide_banner",
+        "-loglevel",
+        "error",
         "-y",
         "-i",
         source_path,
@@ -218,6 +232,21 @@ fn execute_video_ffmpeg(
 
     state.export_control.set_child_pid(Some(child.id()));
 
+    // Always drain stderr on a background thread so Windows pipe buffers never deadlock
+    // and real FFmpeg errors are preserved on failure.
+    let stderr_handle = child.stderr.take().map(|stderr| {
+        std::thread::spawn(move || {
+            let mut lines = Vec::new();
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                let trimmed = line.trim().to_string();
+                if !trimmed.is_empty() {
+                    lines.push(trimmed);
+                }
+            }
+            lines.join(" | ")
+        })
+    });
+
     let total_us = (plan.total_duration_ms as f64) * 1000.0;
     if let Some(stdout) = child.stdout.take() {
         let reader = BufReader::new(stdout);
@@ -241,6 +270,10 @@ fn execute_video_ffmpeg(
         .wait()
         .map_err(|err| AppError::Internal(format!("Failed to wait for ffmpeg: {err}")))?;
 
+    let stderr_text = stderr_handle
+        .and_then(|h| h.join().ok())
+        .unwrap_or_default();
+
     if state.export_control.is_cancelled() {
         let _ = fs::remove_file(&req.output_path);
         emit_progress(app, "cancelled", 0.0, "Export cancelled");
@@ -249,10 +282,12 @@ fn execute_video_ffmpeg(
 
     if !status.success() {
         let _ = fs::remove_file(&req.output_path);
-        return Err(AppError::Internal(format!(
-            "Video export failed with exit code {}",
-            status.code().unwrap_or(-1)
-        )));
+        let detail = if stderr_text.is_empty() {
+            format!("exit code {}", status.code().unwrap_or(-1))
+        } else {
+            stderr_text
+        };
+        return Err(AppError::Internal(format!("Video export failed: {detail}")));
     }
 
     let bytes_written = file_size_u32(&req.output_path);

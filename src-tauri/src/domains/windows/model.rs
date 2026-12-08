@@ -30,13 +30,13 @@ impl ConsoleWindowKind {
 
     pub fn default_size(self) -> (f64, f64) {
         match self {
-            ConsoleWindowKind::Export => (420.0, 355.0),
+            ConsoleWindowKind::Export => (560.0, 620.0),
         }
     }
 
     pub fn min_size(self) -> (f64, f64) {
         match self {
-            ConsoleWindowKind::Export => (380.0, 330.0),
+            ConsoleWindowKind::Export => (500.0, 560.0),
         }
     }
 }
