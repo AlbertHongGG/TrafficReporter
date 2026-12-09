@@ -318,6 +318,10 @@
 }
 
 /* Results Area */
+.initializingStage {
+  flex: 1;
+}
+
 .emptyResults {
   flex: 1;
   display: flex;
@@ -332,11 +336,25 @@
 .resultsBody {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 16px 20px 20px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+}
+
+.resultHeader {
+  flex-shrink: 0;
+  padding: 14px 20px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.keyframesScroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 20px 20px;
 }
 
 .eventSwitcher {

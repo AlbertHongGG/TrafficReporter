@@ -18,6 +18,7 @@ interface AiProgressState {
 }
 
 interface AiStoreState {
+  initialized: boolean;
   activeFile: MediaFile | null;
   playheadMs: number;
   lprSnapshot: LprSessionSnapshot | null;
@@ -43,6 +44,7 @@ interface AiStoreState {
 const IDLE_PROGRESS: AiProgressState = { active: false, progress: 0, message: '' };
 
 export const useAiStore = create<AiStoreState>((set, get) => ({
+  initialized: false,
   activeFile: null,
   playheadMs: 0,
   lprSnapshot: null,
@@ -54,20 +56,24 @@ export const useAiStore = create<AiStoreState>((set, get) => ({
   progress: IDLE_PROGRESS,
 
   initialize: async () => {
-    const mediaRes = await commands.mediaGetSnapshot();
-    if (mediaRes.status === 'ok') {
-      const files = mediaRes.data.files;
-      const active = files.find((f) => f.id === mediaRes.data.activeFileId) ?? files[0] ?? null;
-      const fid = active?.id ?? null;
-      set({ activeFile: active, playheadMs: active?.playheadMs ?? 0 });
-      const [lprRes, aiRes] = await Promise.all([
-        commands.lprGetSnapshot(fid),
-        commands.aiGetSnapshot(fid),
-      ]);
-      if (lprRes.status === 'ok') set({ lprSnapshot: lprRes.data });
-      if (aiRes.status === 'ok') {
-        set({ snapshot: aiRes.data, prompt: aiRes.data.prompt });
+    try {
+      const mediaRes = await commands.mediaGetSnapshot();
+      if (mediaRes.status === 'ok') {
+        const files = mediaRes.data.files;
+        const active = files.find((f) => f.id === mediaRes.data.activeFileId) ?? files[0] ?? null;
+        const fid = active?.id ?? null;
+        set({ activeFile: active, playheadMs: active?.playheadMs ?? 0 });
+        const [lprRes, aiRes] = await Promise.all([
+          commands.lprGetSnapshot(fid),
+          commands.aiGetSnapshot(fid),
+        ]);
+        if (lprRes.status === 'ok') set({ lprSnapshot: lprRes.data });
+        if (aiRes.status === 'ok') {
+          set({ snapshot: aiRes.data, prompt: aiRes.data.prompt });
+        }
       }
+    } finally {
+      set({ initialized: true });
     }
 
     void get().checkStatus();

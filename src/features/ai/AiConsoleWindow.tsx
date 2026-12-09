@@ -10,6 +10,7 @@ import { useAiStore } from './useAiStore';
 import styles from './AiConsole.module.css';
 
 export const AiConsoleWindow: React.FC = () => {
+  const initialized = useAiStore((s) => s.initialized);
   const activeFile = useAiStore((s) => s.activeFile);
   const lprSnapshot = useAiStore((s) => s.lprSnapshot);
   const providerStatus = useAiStore((s) => s.providerStatus);
@@ -89,7 +90,9 @@ export const AiConsoleWindow: React.FC = () => {
 
       <main className={`app-main ${styles.shell}`}>
         <NotificationHost />
-        {!hasSelectedTarget ? (
+        {!initialized ? (
+          <div className={styles.initializingStage} />
+        ) : !hasSelectedTarget ? (
           <AiTargetGate />
         ) : (
           <>
