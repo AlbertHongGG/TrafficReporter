@@ -274,7 +274,7 @@ mod tests {
         }
         async fn generate(&self, _req: &GenerateRequest) -> Result<GenerateResponse, ProviderError> {
             let text = self.responses.lock().unwrap().remove(0);
-            Ok(GenerateResponse { text })
+            Ok(GenerateResponse { text, usage: None })
         }
     }
 
@@ -287,11 +287,25 @@ mod tests {
 
     #[tokio::test]
     async fn orchestrator_returns_no_violation_without_calling_curator() {
+        use crate::domains::ai::config::AiSettings;
+
         let provider = Arc::new(MockProvider {
             responses: Mutex::new(vec![r#"{"events":[]}"#.to_string()]),
         });
-        let locator = VideoEventLocatorAgent::new(AgentRuntime::new("video_event_locator", provider.clone()));
-        let curator = EvidenceCuratorAgent::new(AgentRuntime::new("evidence_curator", provider));
+        let settings = AiSettings {
+            log_enabled: false,
+            ..Default::default()
+        };
+        let locator = VideoEventLocatorAgent::new(AgentRuntime::new(
+            "video_event_locator",
+            provider.clone(),
+            &settings,
+        ));
+        let curator = EvidenceCuratorAgent::new(AgentRuntime::new(
+            "evidence_curator",
+            provider,
+            &settings,
+        ));
 
         let temp_clip = std::env::temp_dir().join("mock_review_clip.mp4");
         let _ = fs::write(&temp_clip, b"dummy");

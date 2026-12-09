@@ -23,6 +23,19 @@ pub struct AiSettings {
     pub model: String,
     pub api_key: Option<String>,
     pub agent_overrides: HashMap<String, AgentModelOverride>,
+    #[serde(default = "default_log_enabled")]
+    pub log_enabled: bool,
+    pub log_dir: Option<PathBuf>,
+    #[serde(default = "default_log_max_runs")]
+    pub log_max_runs: usize,
+}
+
+fn default_log_enabled() -> bool {
+    true
+}
+
+fn default_log_max_runs() -> usize {
+    50
 }
 
 impl Default for AiSettings {
@@ -32,6 +45,9 @@ impl Default for AiSettings {
             model: DEFAULT_MODEL.to_string(),
             api_key: None,
             agent_overrides: HashMap::new(),
+            log_enabled: default_log_enabled(),
+            log_dir: None,
+            log_max_runs: default_log_max_runs(),
         }
     }
 }
@@ -62,6 +78,20 @@ impl AiSettings {
             .or_else(|| read_var("TRAFFIC_AI_API_KEY", &dotenv))
         {
             settings.api_key = Some(key);
+        }
+        if let Some(enabled) = read_var("TRAFFIC_AI_LOG_ENABLED", &dotenv) {
+            settings.log_enabled = !matches!(
+                enabled.to_ascii_lowercase().as_str(),
+                "false" | "0" | "no" | "off"
+            );
+        }
+        if let Some(dir) = read_var("TRAFFIC_AI_LOG_DIR", &dotenv) {
+            settings.log_dir = Some(PathBuf::from(dir));
+        }
+        if let Some(max_runs) = read_var("TRAFFIC_AI_LOG_MAX_RUNS", &dotenv) {
+            if let Ok(parsed) = max_runs.parse::<usize>() {
+                settings.log_max_runs = parsed;
+            }
         }
 
         settings

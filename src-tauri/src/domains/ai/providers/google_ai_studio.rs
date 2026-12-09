@@ -8,7 +8,7 @@ use reqwest::Client;
 use serde_json::{json, Value};
 
 use crate::domains::ai::providers::{
-    AiProvider, GenerateRequest, GenerateResponse, MediaResolution, ProviderError,
+    AiProvider, GenerateRequest, GenerateResponse, MediaResolution, ProviderError, TokenUsage,
 };
 
 const INLINE_SIZE_LIMIT_BYTES: u64 = 15 * 1024 * 1024;
@@ -221,8 +221,9 @@ impl AiProvider for GoogleAiStudioProvider {
 
         let text = extract_candidate_text(&body)
             .ok_or_else(|| ProviderError::Api("Empty response from Gemini API".to_string()))?;
+        let usage = extract_usage_metadata(&body);
 
-        Ok(GenerateResponse { text })
+        Ok(GenerateResponse { text, usage })
     }
 }
 
@@ -267,6 +268,24 @@ fn extract_candidate_text(body: &Value) -> Option<String> {
     } else {
         Some(out)
     }
+}
+
+fn extract_usage_metadata(body: &Value) -> Option<TokenUsage> {
+    let meta = body.get("usageMetadata")?;
+    let prompt_tokens = meta.get("promptTokenCount").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+    let completion_tokens = meta
+        .get("candidatesTokenCount")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as u32;
+    let total_tokens = meta
+        .get("totalTokenCount")
+        .and_then(|v| v.as_u64())
+        .unwrap_or((prompt_tokens + completion_tokens) as u64) as u32;
+    Some(TokenUsage {
+        prompt_tokens,
+        completion_tokens,
+        total_tokens,
+    })
 }
 
 #[cfg(test)]

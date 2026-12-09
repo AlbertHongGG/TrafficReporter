@@ -79,7 +79,7 @@ impl VideoEventLocatorAgent {
             max_output_tokens: 2048,
         };
 
-        let response = self.runtime.provider.generate(&request).await?;
+        let response = self.runtime.generate(&request).await?;
         let json_str = extract_json_slice(&response.text);
         let parsed: LocateEventsPayload = serde_json::from_str(json_str).map_err(|err| {
             ProviderError::Api(format!("Failed to parse Stage 1 locator JSON: {err}"))

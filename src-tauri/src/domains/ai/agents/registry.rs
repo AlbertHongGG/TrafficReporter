@@ -28,6 +28,6 @@ impl AgentRegistry {
     ) -> Result<AgentRuntime, ProviderError> {
         let (provider_type, model) = settings.resolve_for_agent(agent_name);
         let provider = ProviderRegistry::create(&provider_type, &model, settings)?;
-        Ok(AgentRuntime::new(agent_name, provider))
+        Ok(AgentRuntime::new(agent_name, provider, settings))
     }
 }

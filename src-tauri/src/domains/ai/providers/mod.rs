@@ -4,6 +4,7 @@ pub mod registry;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
+use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaResolution {
@@ -36,9 +37,18 @@ pub struct GenerateRequest {
     pub max_output_tokens: u32,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenUsage {
+    pub prompt_tokens: u32,
+    pub completion_tokens: u32,
+    pub total_tokens: u32,
+}
+
 #[derive(Debug, Clone)]
 pub struct GenerateResponse {
     pub text: String,
+    pub usage: Option<TokenUsage>,
 }
 
 #[derive(Debug, thiserror::Error)]
