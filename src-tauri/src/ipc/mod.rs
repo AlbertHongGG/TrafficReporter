@@ -4,9 +4,10 @@ use std::path::Path;
 use tauri_specta::{collect_commands, collect_events, Builder};
 
 use crate::core::events::{
-    ExportProgressEvent, LprProgressEvent, LprStateChangedEvent, MediaStateChangedEvent,
-    PlayerCommandEvent, PlayheadSyncedEvent,
+    AiProgressEvent, AiStateChangedEvent, ExportProgressEvent, LprProgressEvent,
+    LprStateChangedEvent, MediaStateChangedEvent, PlayerCommandEvent, PlayheadSyncedEvent,
 };
+use crate::domains::ai::commands as ai_commands;
 use crate::domains::export::commands as export_commands;
 use crate::domains::lpr::commands as lpr_commands;
 use crate::domains::media::commands as media_commands;
@@ -48,6 +49,13 @@ pub fn create_builder() -> Builder<tauri::Wry> {
             lpr_commands::lpr_cancel_task,
             lpr_commands::lpr_reset_session,
             lpr_commands::lpr_seek_main_player,
+            ai_commands::ai_get_snapshot,
+            ai_commands::ai_check_status,
+            ai_commands::ai_run_evidence,
+            ai_commands::ai_select_violation,
+            ai_commands::ai_cancel_task,
+            ai_commands::ai_reset_session,
+            ai_commands::ai_save_keyframe,
         ])
         .events(collect_events![
             MediaStateChangedEvent,
@@ -56,6 +64,8 @@ pub fn create_builder() -> Builder<tauri::Wry> {
             ExportProgressEvent,
             LprStateChangedEvent,
             LprProgressEvent,
+            AiStateChangedEvent,
+            AiProgressEvent,
         ])
 }
 

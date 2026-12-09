@@ -43,10 +43,19 @@ export const commands = {
 	lprCancelTask: () => typedError<null, AppError>(__TAURI_INVOKE("lpr_cancel_task")),
 	lprResetSession: (fileId: string) => typedError<LprSessionSnapshot, AppError>(__TAURI_INVOKE("lpr_reset_session", { fileId })),
 	lprSeekMainPlayer: (fileId: string, sourceTimeMs: number) => typedError<null, AppError>(__TAURI_INVOKE("lpr_seek_main_player", { fileId, sourceTimeMs })),
+	aiGetSnapshot: (fileId: string | null) => typedError<AiSessionSnapshot, AppError>(__TAURI_INVOKE("ai_get_snapshot", { fileId })),
+	aiCheckStatus: () => typedError<AiProviderStatus, AppError>(__TAURI_INVOKE("ai_check_status")),
+	aiRunEvidence: (fileId: string, prompt: string) => typedError<AiSessionSnapshot, AppError>(__TAURI_INVOKE("ai_run_evidence", { fileId, prompt })),
+	aiSelectViolation: (fileId: string, violationId: string) => typedError<AiSessionSnapshot, AppError>(__TAURI_INVOKE("ai_select_violation", { fileId, violationId })),
+	aiCancelTask: () => typedError<null, AppError>(__TAURI_INVOKE("ai_cancel_task")),
+	aiResetSession: (fileId: string) => typedError<AiSessionSnapshot, AppError>(__TAURI_INVOKE("ai_reset_session", { fileId })),
+	aiSaveKeyframe: (sourcePath: string, destinationPath: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_save_keyframe", { sourcePath, destinationPath })),
 };
 
 /** Events */
 export const events = {
+	aiProgressEvent: makeEvent<AiProgressEvent>("ai-progress-event"),
+	aiStateChangedEvent: makeEvent<AiStateChangedEvent>("ai-state-changed-event"),
 	exportProgressEvent: makeEvent<ExportProgressEvent>("export-progress-event"),
 	lprProgressEvent: makeEvent<LprProgressEvent>("lpr-progress-event"),
 	lprStateChangedEvent: makeEvent<LprStateChangedEvent>("lpr-state-changed-event"),
@@ -56,11 +65,62 @@ export const events = {
 };
 
 /* Types */
+export type AiKeyframe = {
+	id: string,
+	timestampMs: number,
+	caption: string,
+	imagePath: string,
+};
+
+export type AiProgressEvent = AiProgressPayload;
+
+export type AiProgressPayload = {
+	fileId: string,
+	active: boolean,
+	progress: number,
+	message: string,
+};
+
+export type AiProviderStatus = {
+	ready: boolean,
+	providerName: string,
+	defaultModel: string,
+	curatorModel: string,
+	message: string,
+};
+
+export type AiSessionSnapshot = {
+	fileId: string | null,
+	prompt: string,
+	targetLabel: string | null,
+	targetPlate: string | null,
+	presenceStartMs: number | null,
+	presenceEndMs: number | null,
+	selectedViolationId: string | null,
+	violations: AiViolationEvent[],
+};
+
+export type AiStateChangedEvent = AiSessionSnapshot;
+
+export type AiVerdict = "confirmed" | "needsReview" | "noViolation";
+
+export type AiViolationEvent = {
+	id: string,
+	title: string,
+	verdict: AiVerdict,
+	confidence: number,
+	startMs: number,
+	endMs: number,
+	summary: string,
+	plate: string | null,
+	keyframes: AiKeyframe[],
+};
+
 export type AppError = { kind: "mediaProbe"; message: string } | { kind: "invalidOperation"; message: string } | { kind: "notFound"; message: string } | { kind: "internal"; message: string };
 
 export type CompressionPreset = "high" | "balanced" | "compact";
 
-export type ConsoleWindowKind = "export" | "plate";
+export type ConsoleWindowKind = "export" | "plate" | "ai";
 
 export type ExportProgressEvent = ExportProgressPayload;
 

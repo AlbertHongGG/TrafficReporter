@@ -9,11 +9,13 @@ from ..domain.contracts import (
     EnvironmentProbe,
     FrameSourceFactory,
     PlateRecognizer,
+    ReviewClipWriter,
     TargetTracker,
     VehicleDetector,
 )
 from ..domain.fusion import fuse_observations
 from ..domain.models import (
+    AiReviewClip,
     AnalysisProfile,
     AnalysisResult,
     Box,
@@ -40,6 +42,7 @@ class LprService:
         recognizer: PlateRecognizer,
         artifacts: ArtifactStore,
         env_probe: EnvironmentProbe,
+        review_writer: ReviewClipWriter | None = None,
     ) -> None:
         self._frames = frames
         self._detector = detector
@@ -47,6 +50,7 @@ class LprService:
         self._recognizer = recognizer
         self._artifacts = artifacts
         self._env_probe = env_probe
+        self._review_writer = review_writer
 
     def get_status(self) -> RuntimeStatus:
         return self._env_probe.check_status()
@@ -200,6 +204,57 @@ class LprService:
             candidates=candidates,
             evidence=evidence,
             updated_track=updated_track,
+        )
+
+    def prepare_ai_clip(
+        self,
+        video_path: str,
+        anchor_box: Box,
+        anchor_timestamp_ms: int,
+        ffmpeg_path: str | None = None,
+        step_ms: int = 500,
+        ctx: ExecutionContext | None = None,
+    ) -> AiReviewClip:
+        if self._review_writer is None:
+            raise RuntimeError("ReviewClipWriter is not configured")
+
+        context = ctx or ExecutionContext()
+        context.report("presence", 10, "Locating target appearance window...")
+        context.check_cancelled()
+
+        with self._frames.open(video_path) as session:
+            track = self._tracker.locate_presence(
+                session=session,
+                anchor_box=anchor_box.clamped(),
+                anchor_timestamp_ms=anchor_timestamp_ms,
+                step_ms=step_ms,
+                check_cancelled=context.check_cancelled,
+                on_progress=lambda pct, msg: context.report("presence", pct, msg),
+            )
+            context.check_cancelled()
+            context.report("encode", 60, "Encoding 1080p review clip...")
+
+            anchor_frame = session.read_frame(anchor_timestamp_ms)
+            thumb_key = f"ai_ref:{video_path}:{anchor_timestamp_ms}"
+            thumb_path = self._artifacts.save_target_thumbnail(anchor_frame, anchor_box.clamped(), thumb_key)
+
+            clip_key = f"ai_clip:{video_path}:{track[0].timestamp_ms}:{track[-1].timestamp_ms}:{len(track)}"
+            clip_path = self._review_writer.build_review_clip(
+                session=session,
+                track=track,
+                cache_key=clip_key,
+                ffmpeg_path=ffmpeg_path,
+                check_cancelled=context.check_cancelled,
+            )
+
+        context.report("done", 100, "Review clip ready")
+        return AiReviewClip(
+            clip_path=clip_path,
+            target_thumbnail_path=thumb_path,
+            start_ms=track[0].timestamp_ms,
+            end_ms=track[-1].timestamp_ms,
+            frame_count=len(track),
+            track=track,
         )
 
     def _build_evidence(

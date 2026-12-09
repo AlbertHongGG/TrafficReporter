@@ -11,8 +11,9 @@ from traffic_lpr_runtime.infrastructure.anchor_tracker import AnchorTargetTracke
 
 
 class _FakeSession:
-    def __init__(self, sharpness_map: dict[int, float]) -> None:
+    def __init__(self, sharpness_map: dict[int, float], duration_ms: int = 30000) -> None:
         self._sharpness_map = sharpness_map
+        self.duration_ms = duration_ms
 
     def __enter__(self) -> "_FakeSession":
         return self
@@ -148,3 +149,23 @@ def test_execution_context_cooperative_cancellation() -> None:
     with pytest.raises(CancelledError):
         service.analyze_interval("demo.mp4", 1000, 2000, None, ctx=ctx)
     assert recognizer.called_timestamps == []
+
+
+def test_locate_presence_stops_after_consecutive_misses() -> None:
+    car_box = Box(0.45, 0.40, 0.16, 0.20)
+    per_ts = {
+        ts: [Target("t1", "#1 Car", 92, ts, car_box)]
+        for ts in (4000, 4500, 5000, 5500, 6000)
+    }
+    detector = _FakeDetector(per_ts)
+    tracker = AnchorTargetTracker(detector)
+    session = _FakeSession({}, duration_ms=12000)
+
+    points = tracker.locate_presence(
+        session=session,
+        anchor_box=car_box,
+        anchor_timestamp_ms=5000,
+        step_ms=500,
+        check_cancelled=lambda: None,
+    )
+    assert [pt.timestamp_ms for pt in points] == [4000, 4500, 5000, 5500, 6000]

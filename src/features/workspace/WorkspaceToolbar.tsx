@@ -9,15 +9,11 @@ import styles from './Workspace.module.css';
 export const WorkspaceToolbar: React.FC = () => {
   const isImporting = useMediaStore((s) => s.isImporting);
 
-  const handleOpenConsole = async (kind: 'export' | 'plate') => {
+  const handleOpenConsole = async (kind: 'export' | 'plate' | 'ai') => {
     const res = await commands.windowOpenConsole(kind);
     if (res.status === 'error') {
       notify.error(res.error.message);
     }
-  };
-
-  const notifyPlaceholder = (featureName: string) => {
-    notify.info(`${featureName} module is scheduled for the next implementation phase.`);
   };
 
   return (
@@ -42,7 +38,7 @@ export const WorkspaceToolbar: React.FC = () => {
         <button
           type="button"
           className={styles.toolbarButton}
-          onClick={() => notifyPlaceholder('AI (Evidence Console)')}
+          onClick={() => void handleOpenConsole('ai')}
         >
           <Brain size={14} />
           AI

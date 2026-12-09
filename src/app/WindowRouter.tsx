@@ -1,12 +1,13 @@
 import React, { useEffect } from 'react';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
+import { AiConsoleWindow } from '../features/ai/AiConsoleWindow';
 import { ExportConsoleWindow } from '../features/export/ExportConsoleWindow';
 import { type ExportMode, useExportStore } from '../features/export/useExportStore';
 import { PlateConsoleWindow } from '../features/lpr/PlateConsoleWindow';
 import { TitleBar } from '../features/window/TitleBar';
 import { WorkspaceLayout } from '../features/workspace/WorkspaceLayout';
 
-type WindowKind = 'main' | 'export' | 'plate';
+type WindowKind = 'main' | 'export' | 'plate' | 'ai';
 
 const EXPORT_MODE_OPTIONS = [
   { value: 'video', label: 'Video' },
@@ -17,6 +18,7 @@ function resolveWindowKind(): WindowKind {
   const param = new URLSearchParams(window.location.search).get('window');
   if (param === 'export') return 'export';
   if (param === 'plate') return 'plate';
+  if (param === 'ai') return 'ai';
   return 'main';
 }
 
@@ -45,10 +47,16 @@ export const WindowRouter: React.FC = () => {
       document.title = 'Export';
     } else if (kind === 'plate') {
       document.title = 'Plate Recognition';
+    } else if (kind === 'ai') {
+      document.title = 'AI Evidence';
     } else {
       document.title = 'TrafficReporter';
     }
   }, [kind]);
+
+  if (kind === 'ai') {
+    return <AiConsoleWindow />;
+  }
 
   if (kind === 'plate') {
     return <PlateConsoleWindow />;

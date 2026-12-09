@@ -120,3 +120,13 @@ class RuntimeStatus:
     yolo_model_present: bool
     python_version: str
     message: str
+
+
+@dataclass(frozen=True, slots=True)
+class AiReviewClip:
+    clip_path: str
+    target_thumbnail_path: str | None
+    start_ms: int
+    end_ms: int
+    frame_count: int
+    track: list[TrackPoint] = field(default_factory=list)

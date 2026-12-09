@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..domain.models import (
+    AiReviewClip,
     AnalysisProfile,
     AnalysisResult,
     Box,
@@ -108,4 +109,18 @@ def serialize_runtime_status(status: RuntimeStatus) -> dict[str, object]:
         "yoloModelPresent": status.yolo_model_present,
         "pythonVersion": status.python_version,
         "message": status.message,
+    }
+
+
+def serialize_ai_review_clip(clip: AiReviewClip) -> dict[str, object]:
+    return {
+        "clipPath": clip.clip_path,
+        "targetThumbnailPath": clip.target_thumbnail_path,
+        "startMs": int(clip.start_ms),
+        "endMs": int(clip.end_ms),
+        "frameCount": int(clip.frame_count),
+        "track": [
+            {"timestampMs": int(tp.timestamp_ms), "box": serialize_box(tp.box)}
+            for tp in clip.track
+        ],
     }

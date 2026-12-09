@@ -99,3 +99,64 @@ class AnchorTargetTracker:
             on_frame(ts, prev_box, frame, processed, total)
 
         return [results[i] for i in range(total)]
+
+    def locate_presence(
+        self,
+        session: FrameSession,
+        anchor_box: Box,
+        anchor_timestamp_ms: int,
+        step_ms: int,
+        check_cancelled: Callable[[], None],
+        on_progress: Callable[[int, str], None] | None = None,
+    ) -> list[TrackPoint]:
+        """Walk backward and forward from anchor until target exits frame (2 consecutive misses)."""
+        safe_step = max(250, step_ms)
+        duration = session.duration_ms if session.duration_ms > 0 else anchor_timestamp_ms + 30_000
+        clamped_anchor = max(0, min(anchor_timestamp_ms, max(0, duration - 1)))
+
+        points: list[TrackPoint] = [TrackPoint(timestamp_ms=clamped_anchor, box=anchor_box)]
+
+        # Walk backward
+        prev_box = anchor_box
+        misses = 0
+        ts = clamped_anchor - safe_step
+        while ts >= 0 and len(points) < 360:
+            check_cancelled()
+            frame = session.read_frame(ts)
+            candidates = self._detector.detect(frame, ts, conf_threshold=0.22)
+            matched = match_adjacent_target(candidates, prev_box)
+            if matched is not None:
+                prev_box = matched
+                points.append(TrackPoint(timestamp_ms=ts, box=matched))
+                misses = 0
+            else:
+                misses += 1
+                if misses >= 2:
+                    break
+            ts -= safe_step
+            if on_progress:
+                on_progress(min(30, 10 + len(points) // 2), "Locating target presence...")
+
+        # Walk forward
+        prev_box = anchor_box
+        misses = 0
+        ts = clamped_anchor + safe_step
+        while ts < duration and len(points) < 360:
+            check_cancelled()
+            frame = session.read_frame(ts)
+            candidates = self._detector.detect(frame, ts, conf_threshold=0.22)
+            matched = match_adjacent_target(candidates, prev_box)
+            if matched is not None:
+                prev_box = matched
+                points.append(TrackPoint(timestamp_ms=ts, box=matched))
+                misses = 0
+            else:
+                misses += 1
+                if misses >= 2:
+                    break
+            ts += safe_step
+            if on_progress:
+                on_progress(min(45, 25 + len(points) // 2), "Locating target presence...")
+
+        points.sort(key=lambda pt: pt.timestamp_ms)
+        return points

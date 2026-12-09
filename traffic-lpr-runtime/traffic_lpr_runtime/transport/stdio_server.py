@@ -14,6 +14,7 @@ from .schema import (
     parse_box,
     parse_profile,
     parse_vehicle_category,
+    serialize_ai_review_clip,
     serialize_analysis_result,
     serialize_runtime_status,
     serialize_target,
@@ -161,4 +162,17 @@ class StdioServer:
                 ctx=ctx,
             )
             return serialize_analysis_result(res)
+        if action == "prepare_ai_clip":
+            anchor_box = parse_box(payload.get("anchorBox"))
+            if anchor_box is None:
+                raise ValueError("prepare_ai_clip requires anchorBox")
+            clip = self._service.prepare_ai_clip(
+                video_path=str(payload["videoPath"]),
+                anchor_box=anchor_box,
+                anchor_timestamp_ms=int(payload.get("anchorTimestampMs", 0)),
+                ffmpeg_path=str(payload["ffmpegPath"]) if payload.get("ffmpegPath") else None,
+                step_ms=int(payload.get("stepMs", 500)),
+                ctx=ctx,
+            )
+            return serialize_ai_review_clip(clip)
         raise ValueError(f"Unsupported action: {action}")

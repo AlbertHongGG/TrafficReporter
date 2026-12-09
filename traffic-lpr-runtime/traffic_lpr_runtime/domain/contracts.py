@@ -11,6 +11,8 @@ from .models import Box, PlateObservation, RuntimeStatus, Target, TrackPoint
 class FrameSession(AbstractContextManager["FrameSession"], Protocol):
     """Scoped access to decoded frames of a single video file."""
 
+    duration_ms: int
+
     def read_frame(self, timestamp_ms: int) -> object: ...
     def sample_timestamps(self, start_ms: int, end_ms: int, count: int) -> list[int]: ...
     def crop_and_score(self, frame: object, box: Box, pad_ratio: float = 0.0) -> tuple[object, float]: ...
@@ -36,6 +38,29 @@ class TargetTracker(Protocol):
         check_cancelled: Callable[[], None],
         on_frame: Callable[[int, Box, object, int, int], None],
     ) -> list[TrackPoint]: ...
+
+    def locate_presence(
+        self,
+        session: FrameSession,
+        anchor_box: Box,
+        anchor_timestamp_ms: int,
+        step_ms: int,
+        check_cancelled: Callable[[], None],
+        on_progress: Callable[[int, str], None] | None = None,
+    ) -> list[TrackPoint]: ...
+
+
+class ReviewClipWriter(Protocol):
+    """Encodes a lightweight 1080p/2fps review clip with non-occluding roof marker."""
+
+    def build_review_clip(
+        self,
+        session: FrameSession,
+        track: Sequence[TrackPoint],
+        cache_key: str,
+        ffmpeg_path: str | None,
+        check_cancelled: Callable[[], None],
+    ) -> str: ...
 
 
 class PlateRecognizer(Protocol):

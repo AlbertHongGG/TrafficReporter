@@ -10,6 +10,7 @@ from .application.service import LprService
 from .infrastructure.anchor_tracker import AnchorTargetTracker
 from .infrastructure.artifact_store import DiskArtifactStore
 from .infrastructure.fast_alpr_recognizer import FastAlprRecognizer
+from .infrastructure.review_clip import FfmpegReviewClipWriter
 from .infrastructure.runtime_env import (
     SystemEnvironmentProbe,
     claim_protocol_stdout,
@@ -31,6 +32,7 @@ def build_service() -> LprService:
         recognizer=FastAlprRecognizer(providers=resolve_onnx_providers()),
         artifacts=DiskArtifactStore(),
         env_probe=SystemEnvironmentProbe(),
+        review_writer=FfmpegReviewClipWriter(),
     )
 
 
