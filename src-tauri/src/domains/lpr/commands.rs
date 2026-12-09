@@ -11,6 +11,7 @@ use crate::domains::lpr::model::{
     LprEngineStatus, LprNormalizedBox, LprProfile, LprSessionSnapshot,
 };
 use crate::domains::lpr::protocol::{WorkerAnalysisResponse, WorkerScanResponse};
+use crate::domains::media::model::MediaFile;
 
 struct LprTaskGuard<'a>(&'a AppState);
 
@@ -32,8 +33,16 @@ fn emit_lpr_state(app: &AppHandle, snapshot: LprSessionSnapshot) {
     let _ = LprStateChangedEvent(snapshot).emit(app);
 }
 
-fn emit_lpr_progress(app: &AppHandle, active: bool, stage: &str, progress: u32, message: &str) {
+fn emit_lpr_progress(
+    app: &AppHandle,
+    file_id: &str,
+    active: bool,
+    stage: &str,
+    progress: u32,
+    message: &str,
+) {
     let _ = LprProgressEvent(LprProgressPayload {
+        file_id: file_id.to_string(),
         active,
         stage: stage.to_string(),
         progress: progress.min(100),
@@ -55,21 +64,24 @@ fn infer_vehicle_category(label: &str) -> &'static str {
     }
 }
 
-fn resolve_anchor_context(
-    state: &AppState,
-    file_id: &str,
-    timestamp_ms: u32,
-) -> AppResult<AnchorContext> {
+fn find_media_file(state: &AppState, file_id: &str) -> AppResult<MediaFile> {
     let media = state.read_media()?;
-    let file = media
+    media
         .snapshot()
         .files
         .into_iter()
         .find(|f| f.id == file_id)
-        .ok_or_else(|| AppError::NotFound(format!("Video file not found: {file_id}")))?;
-    drop(media);
+        .ok_or_else(|| AppError::NotFound(format!("Video file not found: {file_id}")))
+}
 
-    // Priority 1: selected LPR target (carries anchor timestamp, box, and vehicle category)
+/// Resolves ROI box for single-frame recognition (may use tracked trajectory nearest to frame).
+fn resolve_frame_roi(
+    state: &AppState,
+    file_id: &str,
+    source_timestamp_ms: u32,
+) -> AppResult<AnchorContext> {
+    let file = find_media_file(state, file_id)?;
+
     let lpr = state.read_lpr()?;
     let snap = lpr.snapshot_for(Some(file_id));
     if let Some(tid) = snap.selected_target_id {
@@ -77,7 +89,7 @@ fn resolve_anchor_context(
             let best_point = target
                 .track
                 .iter()
-                .min_by_key(|tb| tb.timestamp_ms.abs_diff(timestamp_ms));
+                .min_by_key(|tb| tb.timestamp_ms.abs_diff(source_timestamp_ms));
             let (box_rect, anchor_ts) = match best_point {
                 Some(pt) => (pt.box_rect, pt.timestamp_ms),
                 None => (target.box_rect, target.timestamp_ms),
@@ -93,7 +105,6 @@ fn resolve_anchor_context(
     }
     drop(lpr);
 
-    // Priority 2: manual ROI marker drawn by user on main player
     if let Some(marker) = file.markers.first() {
         return Ok(AnchorContext {
             video_path: file.path,
@@ -104,7 +115,50 @@ fn resolve_anchor_context(
                 width: marker.width,
                 height: marker.height,
             }),
-            anchor_timestamp_ms: Some(timestamp_ms),
+            anchor_timestamp_ms: Some(source_timestamp_ms),
+            vehicle_category: "unknown".to_string(),
+        });
+    }
+
+    Ok(AnchorContext {
+        video_path: file.path,
+        target_id: None,
+        box_rect: None,
+        anchor_timestamp_ms: None,
+        vehicle_category: "unknown".to_string(),
+    })
+}
+
+/// Resolves original user-confirmed anchor for interval tracking (never drifts to old track edges).
+fn resolve_interval_anchor(state: &AppState, file_id: &str) -> AppResult<AnchorContext> {
+    let file = find_media_file(state, file_id)?;
+
+    let lpr = state.read_lpr()?;
+    let snap = lpr.snapshot_for(Some(file_id));
+    if let Some(tid) = snap.selected_target_id {
+        if let Some(target) = snap.targets.iter().find(|t| t.id == tid) {
+            return Ok(AnchorContext {
+                video_path: file.path,
+                target_id: Some(tid),
+                box_rect: Some(target.box_rect),
+                anchor_timestamp_ms: Some(target.timestamp_ms),
+                vehicle_category: infer_vehicle_category(&target.label).to_string(),
+            });
+        }
+    }
+    drop(lpr);
+
+    if let Some(marker) = file.markers.first() {
+        return Ok(AnchorContext {
+            video_path: file.path,
+            target_id: None,
+            box_rect: Some(LprNormalizedBox {
+                x: marker.x,
+                y: marker.y,
+                width: marker.width,
+                height: marker.height,
+            }),
+            anchor_timestamp_ms: None,
             vehicle_category: "unknown".to_string(),
         });
     }
@@ -147,25 +201,26 @@ pub async fn lpr_scan_targets(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> AppResult<LprSessionSnapshot> {
-    state.try_begin_lpr()?;
+    state.try_begin_lpr(&file_id)?;
     let _guard = LprTaskGuard(state.inner());
 
-    let ctx = resolve_anchor_context(state.inner(), &file_id, timestamp_ms)?;
-    emit_lpr_progress(&app, true, "detect", 10, "Scanning vehicles...");
+    let file = find_media_file(state.inner(), &file_id)?;
+    emit_lpr_progress(&app, &file_id, true, "detect", 10, "Scanning vehicles...");
 
     let worker = std::sync::Arc::clone(&state.lpr_worker);
     let progress_app = app.clone();
+    let progress_fid = file_id.clone();
     let worker_res = tokio::task::spawn_blocking(move || {
         worker.execute(
             "scan_targets",
-            json!({ "videoPath": ctx.video_path, "timestampMs": timestamp_ms }),
-            |stage, pct, msg| emit_lpr_progress(&progress_app, true, &stage, pct, &msg),
+            json!({ "videoPath": file.path, "timestampMs": timestamp_ms }),
+            |stage, pct, msg| emit_lpr_progress(&progress_app, &progress_fid, true, &stage, pct, &msg),
         )
     })
     .await
     .map_err(|e| AppError::Internal(format!("LPR scan task panicked: {e}")))?;
 
-    emit_lpr_progress(&app, false, "idle", 0, "");
+    emit_lpr_progress(&app, &file_id, false, "idle", 0, "");
     let value = worker_res?;
     let parsed: WorkerScanResponse = serde_json::from_value(value)
         .map_err(|e| AppError::Internal(format!("Invalid scan_targets payload: {e}")))?;
@@ -197,15 +252,16 @@ pub async fn lpr_analyze_frame(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> AppResult<LprSessionSnapshot> {
-    state.try_begin_lpr()?;
+    state.try_begin_lpr(&file_id)?;
     let _guard = LprTaskGuard(state.inner());
 
-    let ctx = resolve_anchor_context(state.inner(), &file_id, timestamp_ms)?;
-    emit_lpr_progress(&app, true, "decode", 10, "Analyzing frame...");
+    let ctx = resolve_frame_roi(state.inner(), &file_id, timestamp_ms)?;
+    emit_lpr_progress(&app, &file_id, true, "decode", 10, "Analyzing frame...");
 
     let analyzed_target_id = ctx.target_id.clone();
     let worker = std::sync::Arc::clone(&state.lpr_worker);
     let progress_app = app.clone();
+    let progress_fid = file_id.clone();
     let worker_res = tokio::task::spawn_blocking(move || {
         worker.execute(
             "analyze_frame",
@@ -216,13 +272,13 @@ pub async fn lpr_analyze_frame(
                 "profile": profile,
                 "vehicleCategory": ctx.vehicle_category,
             }),
-            |stage, pct, msg| emit_lpr_progress(&progress_app, true, &stage, pct, &msg),
+            |stage, pct, msg| emit_lpr_progress(&progress_app, &progress_fid, true, &stage, pct, &msg),
         )
     })
     .await
     .map_err(|e| AppError::Internal(format!("LPR frame task panicked: {e}")))?;
 
-    emit_lpr_progress(&app, false, "idle", 0, "");
+    emit_lpr_progress(&app, &file_id, false, "idle", 0, "");
     let value = worker_res?;
     let parsed: WorkerAnalysisResponse = serde_json::from_value(value)
         .map_err(|e| AppError::Internal(format!("Invalid analyze_frame payload: {e}")))?;
@@ -256,15 +312,16 @@ pub async fn lpr_analyze_interval(
         ));
     }
 
-    state.try_begin_lpr()?;
+    state.try_begin_lpr(&file_id)?;
     let _guard = LprTaskGuard(state.inner());
 
-    let ctx = resolve_anchor_context(state.inner(), &file_id, start_ms)?;
-    emit_lpr_progress(&app, true, "sample", 5, "Starting range analysis...");
+    let ctx = resolve_interval_anchor(state.inner(), &file_id)?;
+    emit_lpr_progress(&app, &file_id, true, "sample", 5, "Starting range analysis...");
 
     let analyzed_target_id = ctx.target_id.clone();
     let worker = std::sync::Arc::clone(&state.lpr_worker);
     let progress_app = app.clone();
+    let progress_fid = file_id.clone();
     let worker_res = tokio::task::spawn_blocking(move || {
         worker.execute(
             "analyze_interval",
@@ -277,13 +334,13 @@ pub async fn lpr_analyze_interval(
                 "profile": profile,
                 "vehicleCategory": ctx.vehicle_category,
             }),
-            |stage, pct, msg| emit_lpr_progress(&progress_app, true, &stage, pct, &msg),
+            |stage, pct, msg| emit_lpr_progress(&progress_app, &progress_fid, true, &stage, pct, &msg),
         )
     })
     .await
     .map_err(|e| AppError::Internal(format!("LPR range task panicked: {e}")))?;
 
-    emit_lpr_progress(&app, false, "idle", 0, "");
+    emit_lpr_progress(&app, &file_id, false, "idle", 0, "");
     let value = worker_res?;
     let parsed: WorkerAnalysisResponse = serde_json::from_value(value)
         .map_err(|e| AppError::Internal(format!("Invalid analyze_interval payload: {e}")))?;
@@ -328,6 +385,7 @@ pub fn lpr_reset_session(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> AppResult<LprSessionSnapshot> {
+    state.cancel_lpr_if_file(&file_id);
     let snapshot = state.write_lpr()?.reset_file(&file_id);
     emit_lpr_state(&app, snapshot.clone());
     Ok(snapshot)
@@ -335,7 +393,22 @@ pub fn lpr_reset_session(
 
 #[tauri::command]
 #[specta::specta]
-pub fn lpr_seek_main_player(file_id: String, time_ms: u32, app: AppHandle) -> AppResult<()> {
-    let _ = PlayerCommandEvent::SeekTo { file_id, time_ms }.emit(&app);
+pub fn lpr_seek_main_player(
+    file_id: String,
+    source_time_ms: u32,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<()> {
+    let file = find_media_file(state.inner(), &file_id)?;
+    let timeline_ms = file.source_to_timeline_ms(source_time_ms).ok_or_else(|| {
+        AppError::InvalidOperation(
+            "This frame is outside the current timeline clips".to_string(),
+        )
+    })?;
+    let _ = PlayerCommandEvent::SeekTo {
+        file_id,
+        time_ms: timeline_ms,
+    }
+    .emit(&app);
     Ok(())
 }

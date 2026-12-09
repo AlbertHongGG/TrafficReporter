@@ -2,7 +2,7 @@ use tauri::{AppHandle, State};
 use tauri_specta::Event;
 
 use crate::core::error::AppResult;
-use crate::core::events::{MediaStateChangedEvent, PlayheadSyncedEvent};
+use crate::core::events::{LprStateChangedEvent, MediaStateChangedEvent, PlayheadSyncedEvent};
 use crate::core::state::AppState;
 use crate::domains::media::model::{MarkerRect, MediaWorkspaceSnapshot};
 use crate::domains::media::probe::probe_media_file;
@@ -47,11 +47,16 @@ pub async fn media_relink_file(
     file_id: String,
     path: String,
 ) -> AppResult<MediaWorkspaceSnapshot> {
+    state.cancel_lpr_if_file(&file_id);
     let info = probe_media_file(path).await?;
     let snapshot = {
         let mut store = state.write_media()?;
         store.relink_file(&file_id, info)?
     };
+    if let Ok(mut lpr) = state.write_lpr() {
+        let cleared = lpr.reset_file(&file_id);
+        let _ = LprStateChangedEvent(cleared).emit(&app);
+    }
     emit_snapshot(&app, &snapshot)?;
     Ok(snapshot)
 }
@@ -63,9 +68,11 @@ pub fn media_remove_file(
     state: State<'_, AppState>,
     file_id: String,
 ) -> AppResult<MediaWorkspaceSnapshot> {
+    state.cancel_lpr_if_file(&file_id);
     let snapshot = state.write_media()?.remove_file(&file_id)?;
     if let Ok(mut lpr) = state.write_lpr() {
-        lpr.remove_file(&file_id);
+        let cleared = lpr.remove_file(&file_id);
+        let _ = LprStateChangedEvent(cleared).emit(&app);
     }
     emit_snapshot(&app, &snapshot)?;
     Ok(snapshot)

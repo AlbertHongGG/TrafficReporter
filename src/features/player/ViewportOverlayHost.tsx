@@ -1,5 +1,5 @@
 import React from 'react';
-import type { RoiMarker } from '../../bindings/tauri';
+import type { RoiMarker, TimelineClip } from '../../bindings/tauri';
 import { LprPreviewOverlayLayer } from '../lpr/LprPreviewOverlayLayer';
 import { RoiMarkerBox } from './RoiMarkerBox';
 import type { PreviewViewport } from './useVideoPlayback';
@@ -15,6 +15,7 @@ export interface PositionedMarker {
 
 interface ViewportOverlayHostProps {
   fileId: string;
+  clips: readonly TimelineClip[];
   viewport: PreviewViewport;
   positionedMarkers: PositionedMarker[];
   onMarkerMoveStart: (event: React.PointerEvent<HTMLDivElement>, marker: RoiMarker) => void;
@@ -24,6 +25,7 @@ interface ViewportOverlayHostProps {
 
 export const ViewportOverlayHost: React.FC<ViewportOverlayHostProps> = ({
   fileId,
+  clips,
   viewport,
   positionedMarkers,
   onMarkerMoveStart,
@@ -32,7 +34,7 @@ export const ViewportOverlayHost: React.FC<ViewportOverlayHostProps> = ({
 }) => {
   return (
     <div className={styles.previewOverlayLayer}>
-      <LprPreviewOverlayLayer fileId={fileId} viewport={viewport} />
+      <LprPreviewOverlayLayer fileId={fileId} clips={clips} viewport={viewport} />
       {positionedMarkers.map(({ marker, index, selected, dragging, style }) => (
         <RoiMarkerBox
           key={marker.id}

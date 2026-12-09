@@ -51,8 +51,8 @@ class OpenCvFrameSession:
         self._cap = cap
         raw_fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
         self.fps = raw_fps if 1.0 <= raw_fps <= 240.0 else 30.0
-        frame_count = float(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0.0)
-        self.duration_ms = int((frame_count / self.fps) * 1000.0) if frame_count > 0 else 0
+        self.frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        self.duration_ms = int((self.frame_count / self.fps) * 1000.0) if self.frame_count > 0 else 0
         return self
 
     def __exit__(self, *_args: object) -> None:
@@ -66,8 +66,16 @@ class OpenCvFrameSession:
         clamped_ms = max(0, timestamp_ms)
         if self.duration_ms > 0:
             clamped_ms = min(clamped_ms, max(0, self.duration_ms - 1))
+
+        # Try exact seek, then slightly backed-off seek & last valid frame index for VFR MP4 tails
         self._cap.set(cv2.CAP_PROP_POS_MSEC, float(clamped_ms))
         ok, frame = self._cap.read()
+        if (not ok or frame is None) and clamped_ms > 80:
+            self._cap.set(cv2.CAP_PROP_POS_MSEC, float(max(0, clamped_ms - 80)))
+            ok, frame = self._cap.read()
+        if (not ok or frame is None) and self.frame_count > 1:
+            self._cap.set(cv2.CAP_PROP_POS_FRAMES, float(max(0, self.frame_count - 2)))
+            ok, frame = self._cap.read()
         if not ok or frame is None:
             raise RuntimeError(f"Failed to decode frame at {clamped_ms} ms")
         return frame

@@ -98,3 +98,15 @@ export function resolveActiveClipAtTime(
   }
   return null;
 }
+
+export function sourceToTimelineMs(
+  clips: readonly TimelineClip[],
+  sourceMs: number,
+): number | null {
+  for (const clip of clips) {
+    if (sourceMs >= clip.inPointMs && sourceMs <= clip.outPointMs) {
+      return clip.startMs + (sourceMs - clip.inPointMs);
+    }
+  }
+  return null;
+}

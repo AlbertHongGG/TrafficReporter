@@ -22,6 +22,7 @@ impl LprStore {
 
     pub fn set_targets(&mut self, file_id: &str, targets: Vec<LprTarget>) -> LprSessionSnapshot {
         let session = self.ensure_session(file_id);
+        Self::remove_target_files(&session.targets);
         session.targets = targets;
         session.selected_target_id = session.targets.first().map(|t| t.id.clone());
         // Entering a new target context clears previous plate results to avoid mismatch
@@ -53,6 +54,7 @@ impl LprStore {
         updated_track: Vec<LprTrackBox>,
     ) -> LprSessionSnapshot {
         let session = self.ensure_session(file_id);
+        Self::remove_evidence_files(&session.evidence);
         session.selected_plate = best_plate;
         session.confidence = confidence;
         session.candidates = candidates;
@@ -79,19 +81,39 @@ impl LprStore {
     }
 
     pub fn reset_file(&mut self, file_id: &str) -> LprSessionSnapshot {
-        self.sessions.remove(file_id);
+        if let Some(old) = self.sessions.remove(file_id) {
+            Self::remove_target_files(&old.targets);
+            Self::remove_evidence_files(&old.evidence);
+        }
         self.snapshot_for(Some(file_id))
     }
 
-    pub fn remove_file(&mut self, file_id: &str) {
-        self.sessions.remove(file_id);
+    pub fn remove_file(&mut self, file_id: &str) -> LprSessionSnapshot {
+        self.reset_file(file_id)
     }
 
     fn clear_results(session: &mut LprSessionSnapshot) {
+        Self::remove_evidence_files(&session.evidence);
         session.selected_plate = None;
         session.confidence = 0;
         session.candidates.clear();
         session.evidence.clear();
+    }
+
+    fn remove_target_files(targets: &[LprTarget]) {
+        for t in targets {
+            if let Some(path) = t.thumbnail_path.as_deref() {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+
+    fn remove_evidence_files(evidence: &[LprEvidenceItem]) {
+        for ev in evidence {
+            if !ev.image_path.is_empty() {
+                let _ = std::fs::remove_file(&ev.image_path);
+            }
+        }
     }
 
     fn ensure_session(&mut self, file_id: &str) -> &mut LprSessionSnapshot {

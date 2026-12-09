@@ -8,7 +8,7 @@ import {
   type MediaFile,
 } from '../../bindings/tauri';
 import { notify } from '../notifications/useNotificationStore';
-import { resolveSelectedClipRange } from './lprHelpers';
+import { resolveCurrentSourceMs, resolveSelectedClipRange } from './lprHelpers';
 
 export type PlateTab = 'targets' | 'candidates' | 'evidence';
 
@@ -27,8 +27,8 @@ interface LprStoreState {
   snapshot: LprSessionSnapshot | null;
   profile: LprProfile;
   activeTab: PlateTab;
-  rangeStartMs: number | null;
-  rangeEndMs: number | null;
+  rangeStartMs: number | null; // Always stored in SourceTimeMs
+  rangeEndMs: number | null;   // Always stored in SourceTimeMs
   progress: LprProgressState;
 
   initialize: () => Promise<() => void>;
@@ -46,7 +46,7 @@ interface LprStoreState {
   selectCandidate: (plate: string) => Promise<void>;
   cancelTask: () => Promise<void>;
   resetSession: () => Promise<void>;
-  seekMainPlayer: (timeMs: number) => Promise<void>;
+  seekMainPlayer: (sourceTimeMs: number) => Promise<void>;
 }
 
 const IDLE_PROGRESS: LprProgressState = {
@@ -86,14 +86,20 @@ export const useLprStore = create<LprStoreState>((set, get) => ({
       const prevId = get().activeFile?.id ?? null;
       const active =
         payload.files.find((f) => f.id === payload.activeFileId) ?? payload.files[0] ?? null;
+      const nextId = active?.id ?? null;
+      const fileChanged = prevId !== nextId;
       set({
         activeFile: active,
         playheadMs: active?.playheadMs ?? 0,
-        ...(prevId !== (active?.id ?? null) ? { rangeStartMs: null, rangeEndMs: null } : {}),
+        ...(fileChanged
+          ? { rangeStartMs: null, rangeEndMs: null, snapshot: null, progress: IDLE_PROGRESS }
+          : {}),
       });
-      if (prevId !== (active?.id ?? null)) {
-        const snapRes = await commands.lprGetSnapshot(active?.id ?? null);
-        if (snapRes.status === 'ok') set({ snapshot: snapRes.data });
+      if (fileChanged) {
+        const snapRes = await commands.lprGetSnapshot(nextId);
+        if (snapRes.status === 'ok' && get().activeFile?.id === nextId) {
+          set({ snapshot: snapRes.data });
+        }
       }
     });
 
@@ -105,13 +111,16 @@ export const useLprStore = create<LprStoreState>((set, get) => ({
 
     const unlistenState = await events.lprStateChangedEvent.listen(({ payload }) => {
       const currentFileId = get().activeFile?.id ?? null;
-      if (!payload.fileId || payload.fileId === currentFileId) {
+      if (payload.fileId && payload.fileId === currentFileId) {
         set({ snapshot: payload });
       }
     });
 
     const unlistenProgress = await events.lprProgressEvent.listen(({ payload }) => {
-      set({ progress: payload });
+      const currentFileId = get().activeFile?.id ?? null;
+      if (!payload.fileId || payload.fileId === currentFileId) {
+        set({ progress: payload });
+      }
     });
 
     return () => {
@@ -150,51 +159,75 @@ export const useLprStore = create<LprStoreState>((set, get) => ({
   },
 
   setRangeIn: () => {
-    const { playheadMs, rangeEndMs } = get();
+    const { activeFile, playheadMs, rangeEndMs } = get();
+    const sourceMs = resolveCurrentSourceMs(activeFile, playheadMs);
+    if (sourceMs === null) {
+      notify.warning('Move playhead onto a video clip');
+      return;
+    }
     set({
-      rangeStartMs: playheadMs,
-      rangeEndMs: rangeEndMs !== null && rangeEndMs <= playheadMs ? null : rangeEndMs,
+      rangeStartMs: sourceMs,
+      rangeEndMs: rangeEndMs !== null && rangeEndMs <= sourceMs ? null : rangeEndMs,
     });
   },
 
   setRangeOut: () => {
-    const { playheadMs, rangeStartMs } = get();
-    if (rangeStartMs !== null && playheadMs <= rangeStartMs) {
+    const { activeFile, playheadMs, rangeStartMs } = get();
+    const sourceMs = resolveCurrentSourceMs(activeFile, playheadMs);
+    if (sourceMs === null) {
+      notify.warning('Move playhead onto a video clip');
+      return;
+    }
+    if (rangeStartMs !== null && sourceMs <= rangeStartMs) {
       notify.warning('Out point must be after In point');
       return;
     }
-    set({ rangeEndMs: playheadMs });
+    set({ rangeEndMs: sourceMs });
   },
 
   clearRange: () => set({ rangeStartMs: null, rangeEndMs: null }),
 
   scanTargets: async () => {
-    const { activeFile, playheadMs } = get();
+    const activeFile = get().activeFile;
     if (!activeFile) return;
-    const res = await commands.lprScanTargets(activeFile.id, playheadMs);
+    const sourceMs = resolveCurrentSourceMs(activeFile, get().playheadMs);
+    if (sourceMs === null) {
+      notify.warning('Move playhead onto a video clip');
+      return;
+    }
+    const fileId = activeFile.id;
+    const res = await commands.lprScanTargets(fileId, sourceMs);
     if (res.status === 'ok') {
-      set({ snapshot: res.data, activeTab: 'targets' });
-    } else {
+      if (get().activeFile?.id === fileId) set({ snapshot: res.data, activeTab: 'targets' });
+    } else if (res.error.message !== 'Cancelled by user') {
       notify.error(res.error.message);
     }
   },
 
   selectTarget: async (targetId) => {
-    const { activeFile } = get();
-    if (!activeFile) return;
-    const res = await commands.lprSelectTarget(activeFile.id, targetId);
-    if (res.status === 'ok') set({ snapshot: res.data });
+    const fileId = get().activeFile?.id;
+    if (!fileId) return;
+    const res = await commands.lprSelectTarget(fileId, targetId);
+    if (res.status === 'ok' && get().activeFile?.id === fileId) set({ snapshot: res.data });
   },
 
   analyzeFrame: async () => {
     const { activeFile, playheadMs, profile } = get();
     if (!activeFile) return;
-    const res = await commands.lprAnalyzeFrame(activeFile.id, playheadMs, profile);
+    const sourceMs = resolveCurrentSourceMs(activeFile, playheadMs);
+    if (sourceMs === null) {
+      notify.warning('Move playhead onto a video clip');
+      return;
+    }
+    const fileId = activeFile.id;
+    const res = await commands.lprAnalyzeFrame(fileId, sourceMs, profile);
     if (res.status === 'ok') {
-      set({
-        snapshot: res.data,
-        activeTab: res.data.evidence.length > 0 ? 'evidence' : 'candidates',
-      });
+      if (get().activeFile?.id === fileId) {
+        set({
+          snapshot: res.data,
+          activeTab: res.data.evidence.length > 0 ? 'evidence' : 'candidates',
+        });
+      }
     } else if (res.error.message !== 'Cancelled by user') {
       notify.error(res.error.message);
     }
@@ -203,22 +236,25 @@ export const useLprStore = create<LprStoreState>((set, get) => ({
   analyzeRange: async () => {
     const { activeFile, rangeStartMs, rangeEndMs, profile } = get();
     if (!activeFile || rangeStartMs === null || rangeEndMs === null) return;
-    const res = await commands.lprAnalyzeInterval(activeFile.id, rangeStartMs, rangeEndMs, profile);
+    const fileId = activeFile.id;
+    const res = await commands.lprAnalyzeInterval(fileId, rangeStartMs, rangeEndMs, profile);
     if (res.status === 'ok') {
-      set({
-        snapshot: res.data,
-        activeTab: res.data.evidence.length > 0 ? 'evidence' : 'candidates',
-      });
+      if (get().activeFile?.id === fileId) {
+        set({
+          snapshot: res.data,
+          activeTab: res.data.evidence.length > 0 ? 'evidence' : 'candidates',
+        });
+      }
     } else if (res.error.message !== 'Cancelled by user') {
       notify.error(res.error.message);
     }
   },
 
   selectCandidate: async (plate) => {
-    const { activeFile } = get();
-    if (!activeFile) return;
-    const res = await commands.lprSelectCandidate(activeFile.id, plate);
-    if (res.status === 'ok') set({ snapshot: res.data });
+    const fileId = get().activeFile?.id;
+    if (!fileId) return;
+    const res = await commands.lprSelectCandidate(fileId, plate);
+    if (res.status === 'ok' && get().activeFile?.id === fileId) set({ snapshot: res.data });
   },
 
   cancelTask: async () => {
@@ -226,15 +262,16 @@ export const useLprStore = create<LprStoreState>((set, get) => ({
   },
 
   resetSession: async () => {
-    const { activeFile } = get();
-    if (!activeFile) return;
-    const res = await commands.lprResetSession(activeFile.id);
-    if (res.status === 'ok') set({ snapshot: res.data });
+    const fileId = get().activeFile?.id;
+    if (!fileId) return;
+    const res = await commands.lprResetSession(fileId);
+    if (res.status === 'ok' && get().activeFile?.id === fileId) set({ snapshot: res.data });
   },
 
-  seekMainPlayer: async (timeMs) => {
-    const { activeFile } = get();
-    if (!activeFile) return;
-    await commands.lprSeekMainPlayer(activeFile.id, Math.max(0, Math.round(timeMs)));
+  seekMainPlayer: async (sourceTimeMs) => {
+    const fileId = get().activeFile?.id;
+    if (!fileId) return;
+    const res = await commands.lprSeekMainPlayer(fileId, Math.max(0, Math.round(sourceTimeMs)));
+    if (res.status === 'error') notify.warning(res.error.message);
   },
 }));

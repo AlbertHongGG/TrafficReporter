@@ -1,4 +1,11 @@
 import type { LprNormalizedBox, MediaFile } from '../../bindings/tauri';
+import { resolveActiveClipAtTime } from '../timeline/timelineMath';
+
+export function resolveCurrentSourceMs(file: MediaFile | null, timelineMs: number): number | null {
+  if (!file) return null;
+  const resolved = resolveActiveClipAtTime(file.clips, timelineMs);
+  return resolved ? Math.max(0, Math.round(resolved.sourceTimeMs)) : null;
+}
 
 export function formatShortTime(ms: number): string {
   const safeMs = Math.max(0, Math.round(ms));

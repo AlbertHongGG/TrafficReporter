@@ -1,24 +1,32 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { commands, events, type LprSessionSnapshot, type LprTarget } from '../../bindings/tauri';
+import {
+  commands,
+  events,
+  type LprSessionSnapshot,
+  type LprTarget,
+  type TimelineClip,
+} from '../../bindings/tauri';
 import { playbackClock } from '../../stores/playbackClock';
 import type { PreviewViewport } from '../player/useVideoPlayback';
 import styles from '../player/Player.module.css';
+import { resolveActiveClipAtTime } from '../timeline/timelineMath';
 import { toSafeBox } from './lprHelpers';
 
 interface LprPreviewOverlayLayerProps {
   fileId: string;
+  clips: readonly TimelineClip[];
   viewport: PreviewViewport;
 }
 
-function resolveBoxAtTime(target: LprTarget, playheadMs: number) {
+function resolveBoxAtSourceTime(target: LprTarget, sourceMs: number) {
   const track = target.track ?? [];
   if (track.length > 1) {
     let best = track[0];
-    let minDiff = Math.abs((best?.timestampMs ?? 0) - playheadMs);
+    let minDiff = Math.abs((best?.timestampMs ?? 0) - sourceMs);
     for (let i = 1; i < track.length; i += 1) {
       const candidate = track[i];
       if (!candidate) continue;
-      const diff = Math.abs(candidate.timestampMs - playheadMs);
+      const diff = Math.abs(candidate.timestampMs - sourceMs);
       if (diff < minDiff) {
         minDiff = diff;
         best = candidate;
@@ -28,13 +36,14 @@ function resolveBoxAtTime(target: LprTarget, playheadMs: number) {
     return toSafeBox(best.box);
   }
 
-  // Static scan box: visible near the scanned frame so user can easily click it
-  if (Math.abs(target.timestampMs - playheadMs) > 2500) return null;
+  // Static scan box: visible near the scanned source frame so user can easily click it
+  if (Math.abs(target.timestampMs - sourceMs) > 2500) return null;
   return toSafeBox(target.box);
 }
 
 export const LprPreviewOverlayLayer: React.FC<LprPreviewOverlayLayerProps> = ({
   fileId,
+  clips,
   viewport,
 }) => {
   const [snapshot, setSnapshot] = useState<LprSessionSnapshot | null>(null);
@@ -54,7 +63,7 @@ export const LprPreviewOverlayLayer: React.FC<LprPreviewOverlayLayerProps> = ({
     let unlisten: (() => void) | undefined;
     void events.lprStateChangedEvent
       .listen(({ payload }) => {
-        if (active && (!payload.fileId || payload.fileId === fileId)) {
+        if (active && payload.fileId === fileId) {
           setSnapshot(payload);
         }
       })
@@ -72,14 +81,24 @@ export const LprPreviewOverlayLayer: React.FC<LprPreviewOverlayLayerProps> = ({
     };
   }, [fileId]);
 
-  if (!snapshot || snapshot.targets.length === 0 || viewport.width <= 0 || viewport.height <= 0) {
+  if (
+    !snapshot ||
+    snapshot.fileId !== fileId ||
+    snapshot.targets.length === 0 ||
+    viewport.width <= 0 ||
+    viewport.height <= 0
+  ) {
     return null;
   }
+
+  const resolvedClip = resolveActiveClipAtTime(clips, clock.playheadMs);
+  if (!resolvedClip) return null;
+  const sourceMs = resolvedClip.sourceTimeMs;
 
   return (
     <>
       {snapshot.targets.map((target) => {
-        const box = resolveBoxAtTime(target, clock.playheadMs);
+        const box = resolveBoxAtSourceTime(target, sourceMs);
         if (!box || box.width <= 0 || box.height <= 0) return null;
 
         const selected = snapshot.selectedTargetId === target.id;

@@ -64,6 +64,7 @@ pub struct AppState {
     media: RwLock<MediaStore>,
     lpr: RwLock<LprStore>,
     lpr_active: AtomicBool,
+    lpr_active_file_id: Mutex<Option<String>>,
     pub lpr_worker: Arc<LprWorkerManager>,
     pub export_control: ExportTaskControl,
     pub window_open_lock: tokio::sync::Mutex<()>,
@@ -98,7 +99,7 @@ impl AppState {
             .map_err(|_| AppError::Internal("LPR state lock poisoned".to_string()))
     }
 
-    pub fn try_begin_lpr(&self) -> AppResult<()> {
+    pub fn try_begin_lpr(&self, file_id: &str) -> AppResult<()> {
         if self
             .lpr_active
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
@@ -108,10 +109,27 @@ impl AppState {
                 "An LPR task is already running".to_string(),
             ));
         }
+        if let Ok(mut guard) = self.lpr_active_file_id.lock() {
+            *guard = Some(file_id.to_string());
+        }
         Ok(())
     }
 
+    pub fn cancel_lpr_if_file(&self, file_id: &str) {
+        let matches = self
+            .lpr_active_file_id
+            .lock()
+            .ok()
+            .is_some_and(|g| g.as_deref() == Some(file_id));
+        if matches {
+            self.lpr_worker.cancel_active();
+        }
+    }
+
     pub fn finish_lpr(&self) {
+        if let Ok(mut guard) = self.lpr_active_file_id.lock() {
+            *guard = None;
+        }
         self.lpr_active.store(false, Ordering::SeqCst);
     }
 }

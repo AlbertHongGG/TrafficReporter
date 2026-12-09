@@ -42,7 +42,7 @@ export const commands = {
 	lprSelectCandidate: (fileId: string, plate: string) => typedError<LprSessionSnapshot, AppError>(__TAURI_INVOKE("lpr_select_candidate", { fileId, plate })),
 	lprCancelTask: () => typedError<null, AppError>(__TAURI_INVOKE("lpr_cancel_task")),
 	lprResetSession: (fileId: string) => typedError<LprSessionSnapshot, AppError>(__TAURI_INVOKE("lpr_reset_session", { fileId })),
-	lprSeekMainPlayer: (fileId: string, timeMs: number) => typedError<null, AppError>(__TAURI_INVOKE("lpr_seek_main_player", { fileId, timeMs })),
+	lprSeekMainPlayer: (fileId: string, sourceTimeMs: number) => typedError<null, AppError>(__TAURI_INVOKE("lpr_seek_main_player", { fileId, sourceTimeMs })),
 };
 
 /** Events */
@@ -119,6 +119,7 @@ export type LprProfile = "fast" | "balanced" | "precision";
 export type LprProgressEvent = LprProgressPayload;
 
 export type LprProgressPayload = {
+	fileId: string,
 	active: boolean,
 	stage: string,
 	progress: number,

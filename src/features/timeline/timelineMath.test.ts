@@ -9,6 +9,7 @@ import {
   msToPx,
   pxToMs,
   resolveActiveClipAtTime,
+  sourceToTimelineMs,
 } from './timelineMath';
 
 describe('timelineMath', () => {
@@ -42,5 +43,7 @@ describe('timelineMath', () => {
       sourceTimeMs: 2500,
     });
     expect(resolveActiveClipAtTime(clips, 3500)).toBeNull();
+    expect(sourceToTimelineMs(clips, 4200)).toBe(7200);
+    expect(sourceToTimelineMs(clips, 9000)).toBeNull();
   });
 });

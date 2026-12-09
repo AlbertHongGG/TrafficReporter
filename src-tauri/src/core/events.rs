@@ -48,6 +48,7 @@ pub struct LprStateChangedEvent(pub LprSessionSnapshot);
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct LprProgressPayload {
+    pub file_id: String,
     pub active: bool,
     pub stage: String,
     pub progress: u32,
